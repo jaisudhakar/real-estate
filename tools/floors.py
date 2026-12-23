@@ -291,7 +291,7 @@ def art(m,x,y,z,w,h,face):
     q=lambda u,v,o:(x+t[0]*-u+n[0]*o,y+t[1]*-u+n[1]*o,z+v); quad(m,[q(w/2,0,f+.002),q(-w/2,0,f+.002),q(-w/2,h,f+.002),q(w/2,h,f+.002)],kind=1)
     for u,v,ww,hh in((0,-.03,w+.06,.03),(0,h,w+.06,.03),(-w/2-.015,-.03,.03,h+.06),(w/2+.015,-.03,.03,h+.06)): box('brass',x+t[0]*u+n[0]*f/2,y+t[1]*u+n[1]*f/2,z+v,ww,f+.025,hh,rot=-face,kind=1,c=(x,y))
 def rugat(x,y,w,d,rot=0):
-    a=radians(rot); T=lambda u,v:(x+cos(a)*u-sin(a)*v,y+sin(a)*u+cos(a)*v,.012); quad('rug',[T(-w/2,-d/2),T(w/2,-d/2),T(w/2,d/2),T(-w/2,d/2)]); box('dark',x,y,0,w-.01,d-.01,.011,rot=rot)
+    a=radians(rot); T=lambda u,v:(x+cos(a)*u-sin(a)*v,y+sin(a)*u+cos(a)*v,.022); quad('rug',[T(-w/2,-d/2),T(w/2,-d/2),T(w/2,d/2),T(-w/2,d/2)]); box('dark',x,y,0,w-.01,d-.01,.011,rot=rot)
 def wall(x0,y0,x1,y1,m0='plaster',m1=None,t=.16,gaps=(),z1=None):
     """m0 on the left side of the direction, m1 on the right; gaps = (from,to,height)"""
     z1=z1 or H; L=math.dist((x0,y0),(x1,y1)); a=math.atan2(y1-y0,x1-x0); r=math.degrees(a); m1=m1 or m0

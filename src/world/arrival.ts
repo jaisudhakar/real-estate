@@ -98,6 +98,8 @@ export async function makeArrival(trees: number[][]) {
   for (let i = 0; i < 12; i++) { const a = (i + .5) * Math.PI / 6, x = Math.sin(a) * 22.6, z = COURT.z + Math.cos(a) * 22.6; put('darkbronze', new THREE.CylinderGeometry(.11, .11, .85, 20).translate(x, .45, z)); put('glow', new THREE.CylinderGeometry(.085, .085, .13, 20).translate(x, .80, z)); }
   // spine between the towers
   put('darkbronze', box(0, 9, 0, 2.6, 56.6, 13)); for (let i = 0; i < 9; i++) { put('bronze', box(-1.3 + i * .325, 9, 6.6, .07, 57.4, .5)); put('bronze', box(-1.3 + i * .325, 9, -6.6, .07, 57.4, .5)); }
+  /* the flat bedrooms look at these two sides: timber-toned battens with a soft light between them */
+  for (const s of [-1, 1]) for (let i = 0; i < 25; i++) { const z = -6 + i * .5; put('soffit', box(1.42 * s, 9, z, .22, 56.6, .26)); if (i % 6 === 3) put('glow', box(1.32 * s, 9, z + .25, .03, 56.4, .035)); }
   for (const [k, list] of Object.entries(geo)) { const o = new THREE.Mesh(mergeGeometries(list)!, k[0] === 'L' ? indoors(MAT[k.slice(1)]) : MAT[k]); o.castShadow = k !== 'glow'; o.receiveShadow = true; g.add(o); }
   // glass
   const gg = [new THREE.PlaneGeometry(33.6, 8).translate(0, 4, 14.02)]; const pg = plate(-.3, 0, true, D); pg.dispose(); const gm = new THREE.Mesh(gg[0], railGlass()); gm.renderOrder = 3; g.add(gm); const dr = new THREE.Mesh(new THREE.CylinderGeometry(1.68, 1.68, 2.9, 40, 1, true).translate(0, 1.45, 14.5), railGlass()); dr.renderOrder = 3; g.add(dr); const rl = new THREE.Mesh(sweep([[.02, 9.1], [.02, 10.1]], 0, 9, D), railGlass()); rl.renderOrder = 3; g.add(rl);

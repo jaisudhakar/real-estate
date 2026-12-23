@@ -11,7 +11,7 @@
       { "id": "living",  "name": "Living room",      "note": "Sunken lounge, skyline view",   "eye": [3.3, 0.35, 1.5],  "heading": 38,  "area": [0.8, 11.6, -0.9, 8.4] },
       { "id": "master",  "name": "Master bedroom",   "note": "Backlit amber onyx",            "eye": [2.7, -6.0, 1.5],  "heading": 48,  "area": [1.1, 11.9, -8.4, -1.1] },
       { "id": "kitchen", "name": "Kitchen & dining", "note": "Green onyx island",             "eye": [-1.7, 2.1, 1.5],  "heading": -33, "area": [-8, 0.4, 0.8, 8.4] },
-      { "id": "guest",   "name": "Guest suite",      "note": "Morning side, walnut wall",     "eye": [-6.4, -5.3, 1.5], "heading": -40, "area": [-11.9, -5.6, -8.4, 0.5] },
+      { "id": "guest",   "name": "Guest suite",      "note": "Walnut wall, fairway view",     "eye": [-6.4, -5.3, 1.5], "heading": -22, "area": [-11.9, -5.6, -8.4, 0.5] },
       { "id": "spa",     "name": "Spa bath",         "note": "Freestanding tub at the glass", "eye": [-0.4, -2.3, 1.5], "heading": 208, "area": [-5.4, 0.9, -8.4, -1.1] }
     ] },
     "penthouse": { "rooms": [
