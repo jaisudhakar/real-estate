@@ -10,7 +10,7 @@ const K = [
   { sun: c(.060, .078, .118), el: 34, amb: c(.026, .036, .062), gnd: c(.008, .009, .010), exp: 2.35, lamp: .42, city: .32, night: 1, haze: .55, env: 1 },
 ];
 export class Sky {
-  mesh: THREE.Mesh; private names = ['afternoon', 'golden', 'dusk', 'night']; time = 19.75; target = 19.75; exposure = 1.6; pics: THREE.Texture[] = []; version = 0;
+  mesh: THREE.Mesh; private names = ['afternoon', 'golden', 'dusk', 'night']; time = 17.67; target = 17.67; exposure = 1.6; pics: THREE.Texture[] = []; version = 0;
   light = new THREE.DirectionalLight(0xffffff, 1);
   async load() {
     await Promise.all([1, 2].map(i => this.pic(i)));       // the site opens at dusk: the other two skies follow later
