@@ -62,15 +62,15 @@ export class Stage {
     if (wasRoom && (this.inRoom || this.pano.fade > 0)) { this.inRoom = false; this.leaving = 1; start(); } else start();
   }
   private async enter(tok: number) {
-    const s = get(), r = current(), rm = r.rooms[s.room]; const P = this.pano; let a; try { a = await P.load(r.plan, rm.id, '_s'); } catch { return; } if (tok !== this.roomTok) return; const eye = Pano.eye(r, rm); P.key = `${r.plan}_${rm.id}`; P.put('A', a, eye); P.u.uPos.value.copy(eye); P.u.uMir.value = TOWERS[r.tower].mirror; P.u.uMix.value = 0; this.inRoom = true; this.sharp(tok);
+    const s = get(), r = current(), rm = r.rooms[s.room]; const P = this.pano; let a; try { a = await P.load(r.plan, rm.id, '_s'); } catch { return; } if (tok !== this.roomTok) return; const eye = Pano.eye(r, rm); P.key = `${r.plan}_${rm.id}`; P.put('A', a, eye, Pano.lift(rm)); P.u.uPos.value.copy(eye); P.u.uMir.value = TOWERS[r.tower].mirror; P.u.uMix.value = 0; this.inRoom = true; this.sharp(tok);
   }
   private async sharp(tok: number) {
     const r = current(), rm = r.rooms[get().room]; const steps: Size[] = this.q.hd ? ['', '_hd'] : [''];
-    try { for (const z of steps) { const f = await this.pano.load(r.plan, rm.id, z); while (this.melt && tok === this.roomTok) await nextFrame(); if (tok !== this.roomTok) return; this.pano.put('B', f, Pano.eye(r, rm)); this.melt = .001; this.calm = 0; } } catch { /* the picture we have stays */ }
+    try { for (const z of steps) { const f = await this.pano.load(r.plan, rm.id, z); while (this.melt && tok === this.roomTok) await nextFrame(); if (tok !== this.roomTok) return; this.pano.put('B', f, Pano.eye(r, rm), Pano.lift(rm)); this.melt = .001; this.calm = 0; } } catch { /* the picture we have stays */ }
   }
   private async walk(tok: number) {
     const r = current(), rm = r.rooms[get().room], P = this.pano; P.next = `${r.plan}_${rm.id}`; let b; try { b = await P.load(r.plan, rm.id, '_s'); } catch { return; } if (tok !== this.roomTok) return; if (this.melt) { P.swap(); this.melt = 0; }
-    P.put('B', b, Pano.eye(r, rm)); this.walkFrom.copy(P.u.uPos.value); this.hFrom = this.rig.heading; const to = rm.heading * TOWERS[r.tower].mirror * Math.PI / 180, now = this.rig.heading - this.rig.yaw; let d = (to - now) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; this.rig.heading = this.hFrom = now; this.rig.yaw = this.rig.ty = 0; this.rig.vy = 0; this.hTo = now + d; this.walkT = 0; this.rig.tz = 1;
+    P.put('B', b, Pano.eye(r, rm), Pano.lift(rm)); this.walkFrom.copy(P.u.uPos.value); this.hFrom = this.rig.heading; const to = rm.heading * TOWERS[r.tower].mirror * Math.PI / 180, now = this.rig.heading - this.rig.yaw; let d = (to - now) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; this.rig.heading = this.hFrom = now; this.rig.yaw = this.rig.ty = 0; this.rig.vy = 0; this.hTo = now + d; this.walkT = 0; this.rig.tz = 1;
   }
   private motion(dt: number) {
     const s = get(), P = this.pano, u = P.u; const to = (v: number, t: number, d: number) => t > v ? Math.min(t, v + dt / d) : Math.max(t, v - dt / d); const io = (x: number) => x < .5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2; let moving = false;
