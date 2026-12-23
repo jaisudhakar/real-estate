@@ -24,10 +24,15 @@ vec3 haze(vec3 c, vec3 p, float k){
 float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
 `;
-const loader = new THREE.TextureLoader();
 export const A = './assets/';
-export function tex(path: string, o: { srgb?: boolean; repeat?: boolean; aniso?: number; mip?: boolean } = {}): Promise<THREE.Texture> {
-  return loader.loadAsync(A + path).then(t => {
+/** decoded away from the main thread, so the page keeps moving */
+export const bitmap = (url: string, flip = true) => fetch(url).then(r => { if (!r.ok) throw new Error(`${r.status} ${url}`); return r.blob(); }).then(b => createImageBitmap(b, { imageOrientation: flip ? 'flipY' : 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }));
+const fresh: THREE.Texture[] = []; export const nextFrame = () => new Promise<void>(r => { const t = setTimeout(r, 120); requestAnimationFrame(() => { clearTimeout(t); r(); }); });
+/** hand new pictures to the graphics chip one per frame */
+export async function upload(gl: THREE.WebGLRenderer) { while (fresh.length) { gl.initTexture(fresh.shift()!); await nextFrame(); } }
+export function tex(path: string, o: { srgb?: boolean; repeat?: boolean; aniso?: number; mip?: boolean; flip?: boolean; red?: boolean } = {}): Promise<THREE.Texture> {
+  return bitmap(A + path, o.flip !== false).then(b => {
+    const t = new THREE.Texture(b); t.flipY = false; t.needsUpdate = true; if (o.red) t.format = THREE.RedFormat; fresh.push(t);
     if (o.srgb) t.colorSpace = THREE.SRGBColorSpace; if (o.repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
     if (o.mip === false) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; } t.anisotropy = o.aniso ?? 4; return t;
   });

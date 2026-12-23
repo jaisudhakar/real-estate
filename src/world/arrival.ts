@@ -67,7 +67,7 @@ function indoors(m: THREE.MeshStandardMaterial) {
   }; return o;
 }
 
-export async function makeArrival(trees: number[][]) {
+export function makeArrival() {
   const g = new THREE.Group(), geo: Record<string, THREE.BufferGeometry[]> = {}; const put = (m: string, b: THREE.BufferGeometry) => { const n = b.index ? b.toNonIndexed() : b; for (const k of Object.keys(n.attributes)) if (!['position', 'normal', 'uv'].includes(k)) n.deleteAttribute(k); (geo[m] ??= []).push(n); };
   g.add(court()); const F = new Fountain(); g.add(F.group);
   // podium: two storeys, stone and bronze fins, terrace on top
@@ -108,7 +108,11 @@ export async function makeArrival(trees: number[][]) {
   // shrubs along the hedges
   const bs: THREE.BufferGeometry[] = []; let sd = 3; for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { const b = bushGeo(90, .62, sd += 11); b.translate(s * (19.5 + i * 1.4), .5, 18.4 + (i % 2) * .5); bs.push(b); } const bm = new THREE.Mesh(mergeGeometries(bs)!, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, side: THREE.DoubleSide })); bm.castShadow = true; g.add(bm);
   MAT.hedge.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = position;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; float h3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }').replace('#include <color_fragment>', 'float q = h3(floor(vW * 22.)) * .6 + h3(floor(vW * 41.) + 3.) * .6; diffuseColor.rgb *= .35 + 1.1 * q;').replace('#include <normal_fragment_maps>', 'normal = normalize(normal + (vec3(h3(floor(vW * 22.) + 1.), h3(floor(vW * 22.) + 2.), h3(floor(vW * 22.) + 4.)) - .5) * .9);'); };
-  // real 3D trees near the entrance
+  return g;
+}
+/* real 3D trees near the entrance: they follow once the page is up */
+export async function nearTrees() {
+  const g = new THREE.Group();
   const near: Record<string, number[][]> = { palm: [[-19, 24.5, 1], [19, 24.5, 1.06], [-23.5, 34, .95], [23.5, 36, 1.02], [-9, 74, 1.1], [9, 74, 1.02], [-24.5, 58, 1], [24.5, 57, .93], [-9, 82, .95], [9, 82, 1]], ficus: [[-36, 34, 1.0], [36, 42, 1.05], [-37, 50, 1.15], [37.5, 56, .95], [-33, 66, 1.0], [30, 70, 1.1], [-46, 22, 1.1], [48, 12, 1.1], [47, 34, 1.2]], oak: [[-48, 60, .9], [46, 68, .95], [-50, -6, .9], [50, -10, .85]] };
   const lm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7, side: THREE.DoubleSide, envMapIntensity: .9 }); lm.onBeforeCompile = s => { Object.assign(s.uniforms, pick('uSunDir', 'uSunCol')); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWn = mat3(modelMatrix) * normal;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWn; uniform vec3 uSunDir, uSunCol;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * uSunCol * max(-dot(normalize(vWn) * (gl_FrontFacing ? 1. : -1.), uSunDir), 0.) * .22;'); };
   const bk = new THREE.MeshStandardMaterial({ color: '#5a4938', roughness: 1 });

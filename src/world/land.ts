@@ -44,7 +44,7 @@ export async function makeGround() {
 
 /* every tree: one flat picture, lit by mixing six photographs of it */
 export async function makeTrees() {
-  const [al, la, lb, ap, buf] = await Promise.all([tex('trees/albedo.webp'), tex('trees/lit_a.webp'), tex('trees/lit_b.webp'), tex('trees/alpha.webp'), fetch(A + 'land/trees.bin').then(r => r.arrayBuffer())]);
+  const [al, la, lb, ap, buf] = await Promise.all([tex('trees/albedo.webp'), tex('trees/lit_a.webp'), tex('trees/lit_b.webp'), tex('trees/alpha.webp', { red: true }), fetch(A + 'land/trees.bin').then(r => r.arrayBuffer())]);
   let d = new Float32Array(buf); const list: number[][] = []; for (let i = 0; i < d.length; i += 4) { const r = Math.hypot(d[i], d[i + 1]); if (mobile && r > 380 && i % 8) continue; list.push([d[i], d[i + 1], d[i + 2], d[i + 3]]); }
   const q = new THREE.PlaneGeometry(1, 1); q.translate(0, .5, 0); const g = new THREE.InstancedBufferGeometry(); g.index = q.index; g.attributes.position = q.attributes.position; g.attributes.uv = q.attributes.uv;
   g.setAttribute('aT', new THREE.InstancedBufferAttribute(new Float32Array(list.flat()), 4)); g.instanceCount = list.length;

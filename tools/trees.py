@@ -118,7 +118,8 @@ def pack(out):
         z=np.load(f'{out}/{s}.npz'); info[s]=dict(row=i,size=float(z['size']))
         for T,k in((A,'A'),(B,'B'),(D,'D')): T[i*2*N:(i+1)*2*N]=z[k]
     al=A[...,3]; ix=edt(al<.35,return_distances=False,return_indices=True)     # bleed colours outwards: no dark rims
-    sv=lambda x,f,q:Image.fromarray((x.clip(0,1)*255+.5).astype(np.uint8)).save(PUB+f'trees/{f}.webp',quality=q,method=6)
+    half=lambda i,f:i if f=='alpha' else i.resize((i.width//2,i.height//2),3)       # only the outline needs full size
+    sv=lambda x,f,q:half(Image.fromarray((x.clip(0,1)*255+.5).astype(np.uint8)),f).save(PUB+f'trees/{f}.webp',quality=q,method=6)
     for T in(A,B,D): T[...,:3]=T[ix[0],ix[1],:3]
     sv(np.sqrt(A[...,:3]/.4),'albedo',84); sv(np.sqrt(B/1.6),'lit_a',84); sv(np.sqrt(D/1.6),'lit_b',84); sv(al,'alpha',86); json.dump(dict(rows=n,species=info),open(HERE+'/../src/data/trees.json','w'),indent=1); print(info)
 if sys.argv[1]=='pack': pack(sys.argv[2])

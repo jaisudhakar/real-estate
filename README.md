@@ -18,7 +18,11 @@ npm run dev
 npm run build
 ```
 
-The build lands in `dist/` and is plain static files: any web host will serve it.
+```bash
+npm run preview
+```
+
+The last command shows the built version, which loads faster than `npm run dev`. The build lands in `dist/` and is plain static files: any web host will serve it.
 
 ## What is in it
 
@@ -32,6 +36,12 @@ The build lands in `dist/` and is plain static files: any web host will serve it
 The slider moves one clock that drives the sky, sun, lamps, city windows and room light together.
 
 Keys: arrows look round, `1` to `5` enter a room, `[` and `]` change room, `Esc` goes back.
+
+## Speed
+
+The towers appear first; furniture, cars and rooms follow in the background. The site measures the machine it runs on and picks the sharpness it can keep up with (`src/world/quality.ts`). Add `?q=0`, `?q=1` or `?q=2` to the address to see it as no graphics card, a normal laptop or a strong one would.
+
+If it is still slow, check that hardware acceleration is on in the browser settings.
 
 ## Make it yours
 

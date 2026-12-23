@@ -5,26 +5,35 @@ import { TOWERS, PODIUM, FH } from '../data/residences';
 
 type Set4 = { lamps: THREE.Texture; sky: THREE.Texture; sun: THREE.Texture; mask: THREE.Texture };
 const KEYS = ['lamps', 'sky', 'sun', 'mask'] as const;
+const SHELL = /* glsl */`uniform vec3 uEyeA, uEyeB, uPos; uniform float uMir;
+        vec3 shell(vec3 d, vec3 eye){ vec3 o = uPos - eye; float R = 4.6, b = dot(o, d), c = dot(o, o) - R * R; if (c > -.5) { o *= .9 * R / length(o); b = dot(o, d); c = dot(o, o) - R * R; } return normalize(o + d * (-b + sqrt(max(b * b - c, 0.)))); }
+        vec2 uvOf(vec3 d){ return vec2(atan(d.x * uMir, -d.z) * .15915494 + .5, asin(clamp(d.y, -1., 1.)) * .31830989 + .5); }
+`;
 /* Each room was rendered once per light: lamps, sky and sun apart. Mixing them here gives every hour, not just four.
    The window glass is see-through: the live world outside shows behind it. */
 export class Pano {
-  mesh: THREE.Mesh; cache = new Map<string, Promise<Set4>>(); u: Record<string, THREE.IUniform>; key = ''; next = ''; walk = 1; fade = 0; private busy = 0;
+  mesh: THREE.Mesh; wall: THREE.Mesh; cache = new Map<string, Promise<Set4>>(); u: Record<string, THREE.IUniform>; key = ''; next = ''; walk = 1; fade = 0; private busy = 0;
   constructor(private gl: THREE.WebGLRenderer) {
     const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); blank.needsUpdate = true; const slot = () => [blank, blank, blank, blank];
     this.u = { ...SKY, ...pick('uLamp', 'uAmb', 'uSunCol', 'uNight', 'uTime'), tA0: { value: blank }, tA1: { value: blank }, tA2: { value: blank }, tA3: { value: blank }, tB0: { value: blank }, tB1: { value: blank }, tB2: { value: blank }, tB3: { value: blank }, uEyeA: { value: new THREE.Vector3() }, uEyeB: { value: new THREE.Vector3() }, uPos: { value: new THREE.Vector3() }, uMix: { value: 0 }, uFade: { value: 0 }, uMir: { value: 1 }, uSunIn: { value: 0 } }; slot();
     const m = new THREE.ShaderMaterial({
       side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: this.u,
       vertexShader: `varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.); gl_Position = p.xyww; }`,
-      fragmentShader: GLSL + `varying vec3 vD; uniform sampler2D tA0, tA1, tA2, tA3, tB0, tB1, tB2, tB3; uniform vec3 uEyeA, uEyeB, uPos, uAmb, uSunCol; uniform float uMix, uFade, uMir, uLamp, uSunIn, uNight, uTime;
-        vec3 shell(vec3 d, vec3 eye){ vec3 o = uPos - eye; float R = 4.6, b = dot(o, d), c = dot(o, o) - R * R; if (c > -.5) { o *= .9 * R / length(o); b = dot(o, d); c = dot(o, o) - R * R; } return normalize(o + d * (-b + sqrt(max(b * b - c, 0.)))); }
-        vec2 uvOf(vec3 d){ return vec2(atan(d.x * uMir, -d.z) * .15915494 + .5, asin(clamp(d.y, -1., 1.)) * .31830989 + .5); }
+      fragmentShader: GLSL + SHELL + `varying vec3 vD; uniform sampler2D tA0, tA1, tA2, tA3, tB0, tB1, tB2, tB3; uniform vec3 uAmb, uSunCol; uniform float uMix, uFade, uLamp, uSunIn, uNight, uTime;
         vec4 get(sampler2D l, sampler2D s, sampler2D u, sampler2D m, vec3 d){ vec2 uv = uvOf(d); vec2 dx = dFdx(uv), dy = dFdy(uv); dx.x -= floor(dx.x + .5); dy.x -= floor(dy.x + .5);
           float a = textureGrad(m, uv, dx, dy).r; vec3 c = dec(textureGrad(l, uv, dx, dy).rgb) * vec3(.80, 1., 1.30) * uLamp * 1.5 + dec(textureGrad(s, uv, dx, dy).rgb) * uAmb * 2.4 + dec(textureGrad(u, uv, dx, dy).rgb) * uSunCol * .22 * uSunIn; return vec4(c, a); }
         void main(){ vec3 d = normalize(vD); vec4 c = vec4(0.);
           if (uMix < 1.) c += get(tA0, tA1, tA2, tA3, shell(d, uEyeA)) * (1. - uMix); if (uMix > 0.) c += get(tB0, tB1, tB2, tB3, shell(d, uEyeB)) * uMix;
           c.rgb += (hash(gl_FragCoord.xy) - .5) * .006 * (c.rgb + .01); gl_FragColor = c * uFade; }`,
     });
-    this.mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 50; this.mesh.visible = false;
+    this.mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), m); this.wall = this.gate(m.vertexShader); this.wall.visible = false; this.mesh.frustumCulled = false; this.mesh.renderOrder = 50; this.mesh.visible = false;
+  }
+  /** where the room is solid, the world behind it need not be drawn at all */
+  private gate(vs: string) {
+    const m = new THREE.ShaderMaterial({ side: THREE.BackSide, colorWrite: false, depthWrite: true, depthFunc: THREE.AlwaysDepth, uniforms: this.u, vertexShader: vs.replace('p.xyww', 'vec4(p.xy, -p.w * .999, p.w)'),
+      fragmentShader: SHELL + `varying vec3 vD; uniform sampler2D tA3, tB3; uniform float uMix; float solid(sampler2D m, vec3 d){ return textureLod(m, uvOf(d), 0.).r; }
+        void main(){ vec3 d = normalize(vD); if (uMix < 1. && solid(tA3, shell(d, uEyeA)) < .985 || uMix > 0. && solid(tB3, shell(d, uEyeB)) < .985) discard; gl_FragColor = vec4(0.); }` });
+    const g = new THREE.Mesh(this.mesh.geometry, m); g.frustumCulled = false; g.renderOrder = -100; return g;
   }
   private async pic(name: string, small: boolean) {
     const b = await fetch(`${A}rooms/${name}${small ? '_s' : ''}.webp`).then(r => { if (!r.ok) throw new Error(name); return r.blob(); }); const bmp = await createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });

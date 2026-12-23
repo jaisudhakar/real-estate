@@ -12,7 +12,7 @@ export const SPOTS = [
 ];
 /* the visitor's own turn and zoom are part of every pose, also in flight, so nothing snaps on landing */
 export class Rig {
-  cam = new THREE.PerspectiveCamera(30, 1, .1, 9000); yaw = 0; pitch = 0; zoom = 1; vy = 0; vp = 0; ty = 0; tp = 0; tz = 1; held = false; idle = 0; k = 1; private dur = 2; private from = { p: V(), q: new THREE.Quaternion(), f: 30, s: 0 }; private mid = V(); private sx = 0;
+  cam = new THREE.PerspectiveCamera(30, 1, .1, 9000); yaw = 0; pitch = 0; zoom = 1; vy = 0; vp = 0; ty = 0; tp = 0; tz = 1; held = false; idle = 0; drift = true; k = 1; private dur = 2; private from = { p: V(), q: new THREE.Quaternion(), f: 30, s: 0 }; private mid = V(); private sx = 0;
   roomPos: THREE.Vector3 | null = null; heading = 0; aspect = 1; reduced = matchMedia('(prefers-reduced-motion:reduce)').matches; private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); landed: (() => void) | null = null;
   pose() {
     const s = get(), a = this.aspect, port = a < 1; const orbit = (t: THREE.Vector3, r: number, az: number, el: number, f: number, sx = 0) => { const p = V(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(r).add(t); return { p, look: t, f, sx }; };
@@ -32,7 +32,7 @@ export class Rig {
   private lim() { const v = get().view; this.tp = v === 'tower' ? clamp(this.tp, -.09, .5) : v === 'floor' ? clamp(this.tp, -.45, .5) : v === 'arrival' ? clamp(this.tp, -.25, .6) : clamp(this.tp, -1.3, 1.3); if (v === 'arrival') this.ty = clamp(this.ty, -1.15, 1.15); }
   wheel(f: number) { const v = get().view, [a, b] = v === 'tower' ? [.8, 2.6] : v === 'floor' ? [.8, 1.8] : [.75, 2.3]; this.tz = clamp(this.tz * f, a, b); this.idle = 0; }
   update(dt: number) {
-    const v = get().view; if (!this.held) { this.ty += this.vy * dt; this.tp += this.vp * dt; const f = Math.exp(-dt * 2.6); this.vy *= f; this.vp *= f; this.lim(); this.idle += dt; if (this.idle > (v === 'room' ? 7 : 5) && !this.reduced && this.k >= 1) { const w = clamp((this.idle - 5) / 3); this.ty += dt * w * (v === 'room' ? -.028 : v === 'tower' ? .024 : 0); } }
+    const v = get().view; if (!this.held) { this.ty += this.vy * dt; this.tp += this.vp * dt; const f = Math.exp(-dt * 2.6); this.vy *= f; this.vp *= f; this.lim(); this.idle += dt; if (this.idle > (v === 'room' ? 7 : 5) && this.drift && !this.reduced && this.k >= 1) { const w = clamp((this.idle - 5) / 3); this.ty += dt * w * (v === 'room' ? -.028 : v === 'tower' ? .024 : 0); } }
     const c = 1 - Math.exp(-dt * (this.held ? 26 : 11)); const oy = this.yaw, op = this.pitch; this.yaw += (this.ty - this.yaw) * c; this.pitch += (this.tp - this.pitch) * c; this.zoom += (this.tz - this.zoom) * (1 - Math.exp(-dt * 8)); void oy; void op;
     if (this.k < 1) { this.k = Math.min(1, this.k + dt / this.dur); if (this.k >= 1 && this.landed) { const f = this.landed; this.landed = null; queueMicrotask(f); } }
     const P = this.pose(), e = this.k < .5 ? 4 * this.k ** 3 : 1 - (-2 * this.k + 2) ** 3 / 2, u = 1 - e, cam = this.cam; this.m.lookAt(P.p, P.look, cam.up); this.q.setFromRotationMatrix(this.m);
@@ -40,5 +40,7 @@ export class Rig {
     else { cam.position.copy(P.p); cam.quaternion.copy(this.q); cam.fov = P.f; this.sx = P.sx; }
     cam.aspect = this.aspect; cam.near = v === 'room' && this.k > .9 ? .2 : clamp(cam.position.y * .02, .15, 2); if (Math.abs(this.sx) > .001) cam.setViewOffset(1000, 1000, -this.sx * 1000, 0, 1000, 1000); else if (cam.view) cam.clearViewOffset(); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }
+  /** still on its way somewhere? */
+  get moving() { return this.k < 1 || this.held || Math.abs(this.ty - this.yaw) + Math.abs(this.tp - this.pitch) + Math.abs(this.tz - this.zoom) > .0015; }
   get compass() { const s = get(); const h = s.view === 'room' ? -this.yaw : 0; return ((Math.round(h * 360 / TAU) % 360) + 360) % 360; }
 }
