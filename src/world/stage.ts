@@ -81,7 +81,7 @@ export class Stage {
   step(dt: number, raw = dt) {
     this.frame++; U.uTime.value += dt; const glide = this.sky.update(dt), mv = this.motion(dt); this.rig.update(dt); this.env(); const s = get(), room = this.pano.fade;
     // exposure: rooms are lit for the eye that stands in them
-    const t = this.sky.time, ix = t < 19.75 ? lerp(1.35, 1.75, clamp((t - 15.5) / 4.25)) : lerp(1.75, 2.0, clamp((t - 19.75) / 2)); const want = lerp(this.sky.exposure * (s.view === 'floor' ? 1.12 : 1), ix, room); this.exp += (want - this.exp) * (1 - Math.exp(-dt * 5)); this.gl.toneMappingExposure = this.exp;
+    const t = this.sky.time, ix = t < 19.75 ? lerp(1.25, 1.42, clamp((t - 15.5) / 4.25)) : lerp(1.42, 1.7, clamp((t - 19.75) / 2)); const want = lerp(this.sky.exposure * (s.view === 'floor' ? 1.12 : 1), ix, room); this.exp += (want - this.exp) * (1 - Math.exp(-dt * 5)); this.gl.toneMappingExposure = this.exp; this.bloom.strength = lerp(.17, .045, room);
     const sk = `${this.sky.version}|${s.view === 'arrival'}`; if (mv || glide || sk !== this.shadowKey) { this.shadowKey = sk; s.view === 'arrival' ? this.sky.aim(0, 12, 34, 62) : this.sky.aim(0, 34, 6, 92); this.gl.shadowMap.needsUpdate = room < 1; }
     this.tick.forEach(f => f(dt)); this.comp.render(dt); this.adapt(raw, mv || glide || this.rig.k < 1 || this.rig.held || Math.abs(this.rig.vy) > .02);
   }

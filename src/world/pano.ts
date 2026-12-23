@@ -19,7 +19,7 @@ export class Pano {
         vec3 shell(vec3 d, vec3 eye){ vec3 o = uPos - eye; float R = 4.6, b = dot(o, d), c = dot(o, o) - R * R; if (c > -.5) { o *= .9 * R / length(o); b = dot(o, d); c = dot(o, o) - R * R; } return normalize(o + d * (-b + sqrt(max(b * b - c, 0.)))); }
         vec2 uvOf(vec3 d){ return vec2(atan(d.x * uMir, -d.z) * .15915494 + .5, asin(clamp(d.y, -1., 1.)) * .31830989 + .5); }
         vec4 get(sampler2D l, sampler2D s, sampler2D u, sampler2D m, vec3 d){ vec2 uv = uvOf(d); vec2 dx = dFdx(uv), dy = dFdy(uv); dx.x -= floor(dx.x + .5); dy.x -= floor(dy.x + .5);
-          float a = textureGrad(m, uv, dx, dy).r; vec3 c = dec(textureGrad(l, uv, dx, dy).rgb) * vec3(.80, 1., 1.30) * uLamp * 1.5 + dec(textureGrad(s, uv, dx, dy).rgb) * uAmb * 1.7 + dec(textureGrad(u, uv, dx, dy).rgb) * uSunCol * .22 * uSunIn; return vec4(c, a); }
+          float a = textureGrad(m, uv, dx, dy).r; vec3 c = dec(textureGrad(l, uv, dx, dy).rgb) * vec3(.80, 1., 1.30) * uLamp * 1.5 + dec(textureGrad(s, uv, dx, dy).rgb) * uAmb * 2.4 + dec(textureGrad(u, uv, dx, dy).rgb) * uSunCol * .22 * uSunIn; return vec4(c, a); }
         void main(){ vec3 d = normalize(vD); vec4 c = vec4(0.);
           if (uMix < 1.) c += get(tA0, tA1, tA2, tA3, shell(d, uEyeA)) * (1. - uMix); if (uMix > 0.) c += get(tB0, tB1, tB2, tB3, shell(d, uEyeB)) * uMix;
           c.rgb += (hash(gl_FragCoord.xy) - .5) * .006 * (c.rgb + .01); gl_FragColor = c * uFade; }`,
