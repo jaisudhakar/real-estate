@@ -19,7 +19,7 @@ function court() {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW; uniform sampler2D tP, tA; uniform float uNight, uLamp; float gA;
       float aa(float d){ float w = max(fwidth(d), .01); return smoothstep(w, -w, d); }`)
       .replace('#include <map_fragment>', `vec2 p = vW.xz, c = p - vec2(${COURT.x.toFixed(1)}, ${COURT.z.toFixed(1)}); float r = length(c); 
-        vec3 pave = texture2D(tP, p / 4.8).rgb * vec3(.80, .76, .70); vec3 as = texture2D(tA, p / 3.5).rgb * vec3(1.85, 1.55, 1.25) * (.86 + .22 * texture2D(tA, p / 17.).r * 8.);
+        vec3 pave = texture2D(tP, p / 4.8).rgb * vec3(.80, .85, .92); vec3 as = texture2D(tA, p / 3.5).rgb * vec3(1.85, 1.55, 1.25) * (.86 + .22 * texture2D(tA, p / 17.).r * 8.);
         float ring = max(abs(r - 16.2) - 5.2, 0.); float exitD = max(abs(p.x) - 4.2, 62. - p.y), side = max(abs(p.y - 27.) - 3.6, abs(p.x) - 40.); float road = min(abs(r - 16.2) - 5.2, min(exitD, side)); 
         vec3 col = pave; float band = aa(abs(road - .28) - .28); col = mix(col, vec3(.66, .61, .54) * (.85 + .15 * step(.06, fract(atan(c.x, c.y) * 24.))), band); gA = aa(road); col = mix(col, as, gA);
         float cob = aa(abs(r - 10.4) - .62); vec2 cq = vec2(atan(c.x, c.y) * 34., r * 3.4); float cs = smoothstep(.0, .12, fract(cq.x + .5 * floor(cq.y))) * smoothstep(.0, .14, fract(cq.y)); col = mix(col, vec3(.40, .37, .34) * (.45 + .55 * cs) * (.8 + .4 * fract(sin(dot(floor(cq), vec2(12.9, 78.2))) * 437.)), cob);
