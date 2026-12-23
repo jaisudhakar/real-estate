@@ -4,6 +4,8 @@ import type { Residence, Room } from '../data/residences';
 import { TOWERS, PODIUM, FH } from '../data/residences';
 
 type Set4 = { lamps: THREE.Texture; sky: THREE.Texture; sun: THREE.Texture; mask: THREE.Texture };
+/** quick look, normal, and double size for a full-HD screen */
+export type Size = '_s' | '' | '_hd';
 const KEYS = ['lamps', 'sky', 'sun', 'mask'] as const;
 const SHELL = /* glsl */`uniform vec3 uEyeA, uEyeB, uPos; uniform float uMir;
         vec3 shell(vec3 d, vec3 eye){ vec3 o = uPos - eye; float R = 4.6, b = dot(o, d), c = dot(o, o) - R * R; if (c > -.5) { o *= .9 * R / length(o); b = dot(o, d); c = dot(o, o) - R * R; } return normalize(o + d * (-b + sqrt(max(b * b - c, 0.)))); }
@@ -35,15 +37,15 @@ export class Pano {
         void main(){ vec3 d = normalize(vD); if (uMix < 1. && solid(tA3, shell(d, uEyeA)) < .985 || uMix > 0. && solid(tB3, shell(d, uEyeB)) < .985) discard; gl_FragColor = vec4(0.); }` });
     const g = new THREE.Mesh(this.mesh.geometry, m); g.frustumCulled = false; g.renderOrder = -100; return g;
   }
-  private async pic(name: string, small: boolean) {
-    const b = await fetch(`${A}rooms/${name}${small ? '_s' : ''}.webp`).then(r => { if (!r.ok) throw new Error(name); return r.blob(); }); const bmp = await createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
-    const t = new THREE.Texture(bmp); t.flipY = false; t.wrapS = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t;
+  private async pic(name: string, size: Size) {
+    const b = await fetch(`${A}rooms/${name}${size}.webp`).then(r => { if (!r.ok) throw new Error(name); return r.blob(); }); const bmp = await createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    const t = new THREE.Texture(bmp); t.flipY = false; t.wrapS = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = size === '_hd' ? 8 : 4; t.needsUpdate = true; return t;
   }
-  load(plan: string, room: string, small: boolean): Promise<Set4> {
-    const k = `${plan}_${room}${small ? '_s' : ''}`; if (!this.cache.has(k)) this.cache.set(k, (async () => {
-      const o: any = {}; for (const n of KEYS) { o[n] = await this.pic(`${plan}_${room}_${n}`, small); while (this.busy) await new Promise(requestAnimationFrame); this.busy = 1; this.gl.initTexture(o[n]); await new Promise(requestAnimationFrame); this.busy = 0; }      // one picture per frame, so a drag never stops
+  load(plan: string, room: string, size: Size): Promise<Set4> {
+    const k = `${plan}_${room}${size}`; if (!this.cache.has(k)) this.cache.set(k, (async () => {
+      const o: any = {}; for (const n of KEYS) { o[n] = await this.pic(`${plan}_${room}_${n}`, size); while (this.busy) await new Promise(requestAnimationFrame); this.busy = 1; this.gl.initTexture(o[n]); await new Promise(requestAnimationFrame); this.busy = 0; }      // one picture per frame, so a drag never stops
       return o; })().catch(e => { this.cache.delete(k); throw e; })); 
-    const full = [...this.cache.keys()].filter(q => !q.endsWith('_s')); if (full.length > (mobile ? 2 : 4)) { const old = full.find(q => q !== k && !this.key.startsWith(q) && !this.next.startsWith(q)); if (old) { this.cache.get(old)!.then(s => KEYS.forEach(n => s[n].dispose())); this.cache.delete(old); } }
+    const kin = [...this.cache.keys()].filter(q => size !== '_s' && q.endsWith('_hd') === (size === '_hd') && !q.endsWith('_s')); if (kin.length > (mobile || size === '_hd' ? 2 : 4)) { const old = kin.find(q => { const id = q.replace('_hd', ''); return q !== k && this.key !== id && this.next !== id; }); if (old) { this.cache.get(old)!.then(s => KEYS.forEach(n => s[n].dispose())); this.cache.delete(old); } }
     return this.cache.get(k)!;
   }
   static eye(r: Residence, room: Room) { const T = TOWERS[r.tower]; return new THREE.Vector3(T.x + room.eye[0] * T.mirror, PODIUM + r.index * FH + room.eye[2], -room.eye[1]); }

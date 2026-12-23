@@ -3,14 +3,16 @@ import { clamp, mobile } from './shared';
 /* How much drawing this machine can take. Start modest, measure, climb only when there is room.
    tier 2: a real graphics card, 1: built-in graphics and phones, 0: no graphics chip at all (the processor draws every pixel) */
 export class Quality {
-  tier: 0 | 1 | 2; pr: number; soft: boolean; private cap: number; private seen: number[] = []; private sum = 0; private good = 0; private hold = 0; private wait = 15; private before: [number, number] | null = null;
+  tier: 0 | 1 | 2; pr: number; soft: boolean; private cap: number; private big: boolean; private seen: number[] = []; private sum = 0; private good = 0; private hold = 0; private wait = 15; private before: [number, number] | null = null;
   constructor(gl: WebGLRenderer) {
-    const g = gl.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'), name = String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)); this.soft = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+    const g = gl.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'), name = String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)); this.big = g.getParameter(g.MAX_TEXTURE_SIZE) >= 6144; this.soft = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
     this.tier = this.soft ? 0 : mobile || /intel(?!.*\barc\b)|mali|adreno|powervr|videocore|radeon(\(tm\))? graphics|vega \d/i.test(name) ? 1 : 2; const ask = new URLSearchParams(location.search).get('q'); if (ask && /^[012]$/.test(ask)) this.tier = +ask as 0;      // ?q=0, 1 or 2 to try another machine's picture
-    this.pr = Math.min(this.max, [.45, 1, 1.5][this.tier]); this.cap = this.max;
+    this.pr = Math.min(this.max, [.45, 1.25, 2][this.tier]); this.cap = this.max;
   }
   get max() { return Math.min(devicePixelRatio, [.6, mobile ? 1.75 : 1.5, 2][this.tier]); }
   get floor() { return Math.min(devicePixelRatio, [.3, .6, .75][this.tier]); }
+  /** double-size room pictures need a desktop machine with a graphics chip */
+  get hd() { return this.tier > 0 && !mobile && this.big; }
   get samples() { return [0, 2, 4][this.tier]; }
   get shadow() { return [1024, 2048, 4096][this.tier]; }
   /** milliseconds between pictures when nothing but water and fire moves */

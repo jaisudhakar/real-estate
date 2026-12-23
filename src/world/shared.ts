@@ -34,7 +34,7 @@ export function tex(path: string, o: { srgb?: boolean; repeat?: boolean; aniso?:
   return bitmap(A + path, o.flip !== false).then(b => {
     const t = new THREE.Texture(b); t.flipY = false; t.needsUpdate = true; if (o.red) t.format = THREE.RedFormat; fresh.push(t);
     if (o.srgb) t.colorSpace = THREE.SRGBColorSpace; if (o.repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    if (o.mip === false) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; } t.anisotropy = o.aniso ?? 4; return t;
+    if (o.mip === false) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; } t.anisotropy = o.aniso ?? (mobile ? 4 : 8); return t;
   });
 }
 export const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));

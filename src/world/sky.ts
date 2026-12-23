@@ -4,10 +4,10 @@ import { U, SKY, GLSL, tex, dirFrom, SUN_AZ, clamp, lerp, pick, smooth } from '.
 /* one clock for all light. Hours: 15.5 afternoon, 17.67 golden, 19.75 dusk, 21.67 night */
 const HOURS = [15.5, 17.67, 19.75, 21.67], c = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
 const K = [
-  { sun: c(4.3, 3.95, 3.45), el: 36, amb: c(.40, .50, .66), gnd: c(.12, .13, .08), exp: 1.0, lamp: .10, city: 0, night: 0, haze: .42, env: 1 },
-  { sun: c(4.6, 2.65, 1.30), el: 12, amb: c(.36, .37, .43), gnd: c(.13, .11, .07), exp: 1.02, lamp: .26, city: .06, night: .05, haze: .62, env: 1 },
-  { sun: c(.34, .16, .10), el: 5, amb: c(.185, .205, .30), gnd: c(.03, .028, .03), exp: 1.62, lamp: .50, city: .55, night: .55, haze: .60, env: 1 },
-  { sun: c(.060, .078, .118), el: 34, amb: c(.026, .036, .062), gnd: c(.008, .009, .010), exp: 2.35, lamp: .42, city: .32, night: 1, haze: .7, env: 1 },
+  { sun: c(5.0, 4.5, 3.8), el: 36, amb: c(.32, .42, .60), gnd: c(.12, .13, .08), exp: 1.0, lamp: .10, city: 0, night: 0, haze: .27, env: 1 },
+  { sun: c(4.6, 2.65, 1.30), el: 12, amb: c(.36, .37, .43), gnd: c(.13, .11, .07), exp: 1.02, lamp: .26, city: .06, night: .05, haze: .44, env: 1 },
+  { sun: c(.34, .16, .10), el: 5, amb: c(.185, .205, .30), gnd: c(.03, .028, .03), exp: 1.62, lamp: .50, city: .55, night: .55, haze: .43, env: 1 },
+  { sun: c(.060, .078, .118), el: 34, amb: c(.026, .036, .062), gnd: c(.008, .009, .010), exp: 2.35, lamp: .42, city: .32, night: 1, haze: .55, env: 1 },
 ];
 export class Sky {
   mesh: THREE.Mesh; private names = ['afternoon', 'golden', 'dusk', 'night']; time = 19.75; target = 19.75; exposure = 1.6; pics: THREE.Texture[] = []; version = 0;
