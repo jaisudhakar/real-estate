@@ -22,22 +22,22 @@ export function makeCity() {
     else { add(x, z, 0, w, H, d, rot, seed, kind, R() < .3 ? .8 : 1); add(x, z, H, w * .55, 4 + R() * 6, d * .55, rot, seed, 4); if (R() < .4) add(x + w * .1, z, H, 1, 14 + R() * 22, 1, 0, seed, 4, .3); if (H > 150) lamps.push(x, H + 10, z); }
   };
   const landmark = (x: number, z: number, H: number, w: number) => { let y = 0, W = w; const sd = R(); [.30, .22, .17, .13, .08].forEach((f, i) => { add(x, z, y, W, H * f, W, i * .39, sd, 1, .94, 12); y += H * f; W *= .74; }); add(x, z, y, W * .7, H * .18, W * .7, 0, sd, 4, .06, 8); lamps.push(x, y + H * .18, z); };
-  landmark(-560, -1290, 430, 58); landmark(250, -1420, 330, 50); landmark(905, -1080, 300, 46);
-  const C = [[-560, -1300, 260, 210], [230, -1420, 280, 190], [900, -1080, 240, 180], [-1250, -860, 220, 130], [1450, -560, 200, 120]];
+  landmark(-980, -1960, 420, 60); landmark(-420, -2250, 330, 52); landmark(1240, -1700, 330, 50);
+  const C = [[-960, -1960, 330, 190], [420, -2200, 360, 120], [1330, -1620, 320, 165], [-1950, -1240, 300, 110], [2150, -840, 280, 105]];
   let n = 0, tries = 0; const used: number[][] = [];
   while (n < 400 && tries++ < 6000) {
-    const c = C[Math.floor(R() * C.length)], ang = R() * 6.283, r = Math.sqrt(-2 * Math.log(R() + 1e-6)) * c[2] * .62, x = c[0] + Math.cos(ang) * r * 1.5, z = c[1] + Math.sin(ang) * r * .75; if (Math.hypot(x, z) < 960) continue;
+    const c = C[Math.floor(R() * C.length)], ang = R() * 6.283, r = Math.sqrt(-2 * Math.log(R() + 1e-6)) * c[2] * .62, x = c[0] + Math.cos(ang) * r * 1.5, z = c[1] + Math.sin(ang) * r * .75; if (Math.hypot(x, z) < 1500) continue;
     const w = 20 + R() * 20; if (used.some(u => Math.hypot(u[0] - x, u[1] - z) < (u[2] + w) * .62)) continue; used.push([x, z, w]);
     const H = 26 + (c[3] * Math.exp(-((r / c[2]) ** 2) * .8)) * (.35 + R() * .85); tower(x, z, H, w * (H > 150 ? 1.15 : 1)); n++;
   }
-  for (let i = 0; i < 1500; i++) { const a = -2.35 + R() * 4.7, r = 985 + R() * R() * 1200, w = 14 + R() * 26; add(Math.sin(a) * r, -Math.cos(a) * r, 0, w, 6 + R() * R() * 26, 14 + R() * 20, R() * 3, R(), Math.floor(R() * 4)); }
+  for (let i = 0; i < 1500; i++) { const a = -2.35 + R() * 4.7, r = 1420 + R() * R() * 1500, w = 14 + R() * 26; add(Math.sin(a) * r, -Math.cos(a) * r, 0, w, 6 + R() * R() * 26, 14 + R() * 20, R() * 3, R(), Math.floor(R() * 4)); }
   const g = mergeGeometries(parts)!;
   const m = new THREE.ShaderMaterial({
     uniforms: { ...SKY, ...pick('uSunCol', 'uAmb', 'uGnd', 'uCity', 'uNight', 'uTime') },
     vertexShader: `attribute vec3 aS; varying vec3 vS, vN, vW; varying vec2 vU; void main(){ vS = aS; vN = normal; vU = uv; vW = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`,
     fragmentShader: GLSL + `varying vec3 vS, vN, vW; varying vec2 vU; uniform vec3 uSunCol, uAmb, uGnd; uniform float uCity, uNight, uTime;
       void main(){ vec3 N = normalize(vN), V = normalize(cameraPosition - vW); float kd = vS.y, sd = vS.x;
-        vec3 wall = mix(vec3(.42,.38,.33), vec3(.26,.27,.29), fract(sd * 7.3)); wall = mix(wall, vec3(.52,.42,.31), step(.72, fract(sd * 3.1)) * .7);
+        vec3 wall = mix(vec3(.40,.38,.35), vec3(.15,.18,.22), smoothstep(.2, .9, fract(sd * 7.3))); wall = mix(wall, vec3(.42,.33,.25), step(.80, fract(sd * 3.1)) * .7);
         vec2 cs = kd < .5 ? vec2(3.2, 3.7) : kd < 1.5 ? vec2(1.7, 3.8) : kd < 2.5 ? vec2(7., 3.6) : vec2(2.4, 7.4); vec2 q = vU / cs, id = floor(q), f = fract(q); vec2 fw = fwidth(q);
         vec2 lo = kd < 1.5 ? vec2(.16, .22) : vec2(.05, .30); float win = smoothstep(lo.x - fw.x, lo.x + fw.x, f.x) * smoothstep(1. - lo.x + fw.x, 1. - lo.x - fw.x, f.x) * smoothstep(lo.y - fw.y, lo.y + fw.y, f.y) * smoothstep(.96 + fw.y, .96 - fw.y, f.y);
         float av = (1. - 2. * lo.x) * (.96 - lo.y), md = clamp(max(fw.x, fw.y) * 1.3 - .35, 0., 1.); win = mix(win, av, md); if (vS.z > .5 || kd > 3.5) win = 0.;
@@ -45,7 +45,7 @@ export function makeCity() {
         float F = .10 + .75 * pow(1. - max(dot(N, V), 0.), 4.); vec3 R = reflect(-V, N); R.y = abs(R.y); c = mix(c, vec3(.03,.035,.04) * sk * 3. + skyLod(R, 3.) * F, win);
         float h = hash(id + sd * 91.), fl = hash(vec2(id.y, sd * 53.)), on = step(1. - mix(.20, .40, fract(sd * 5.7)), h) ; on = max(on, step(.965, fl) * .8); vec3 lc = mix(vec3(1., .66, .34), vec3(.92, .90, .85), step(.72, fract(h * 17.))); 
         c += lc * mix(on * (.25 + 1.1 * fract(h * 31.)), .15, md) * win * uCity * 1.5; c += vec3(1., .72, .42) * uCity * .05 * exp(-vW.y * .035);
-        gl_FragColor = vec4(haze(c, vW, .92), 1.); }`,
+        gl_FragColor = vec4(haze(c, vW, 1.25), 1.); }`,
   });
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false;
   const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(lamps, 3));

@@ -7,9 +7,9 @@ from scipy.spatial import cKDTree
 HERE=os.path.dirname(os.path.abspath(__file__)); PUB=HERE+'/../public/assets/'
 N=256; SP=['oak','ficus','ghaf','palm','bush']
 #        height, crown blobs radius, trunk, leaf len, leaf count, leaf colour a/b, bark
-CFG={'oak':dict(h=11,w=6.6,trunk=2.6,n=1500,leaf=.17,k=15,a=(.050,.098,.022),b=(.115,.170,.045),bark=(.12,.09,.065),flat=.62,blobs=15),
- 'ficus':dict(h=9.5,w=4.3,trunk=2.2,n=1500,leaf=.16,k=18,a=(.030,.078,.022),b=(.080,.145,.040),bark=(.16,.13,.10),flat=.95,blobs=11),
- 'ghaf':dict(h=8,w=5.2,trunk=1.7,n=1100,leaf=.13,k=13,a=(.085,.115,.045),b=(.155,.180,.075),bark=(.10,.075,.055),flat=.55,blobs=11),
+CFG={'oak':dict(h=10,w=5.6,trunk=1.1,n=2300,leaf=.20,k=20,a=(.034,.072,.016),b=(.090,.140,.034),bark=(.10,.075,.055),flat=.98,blobs=19),
+ 'ficus':dict(h=10.5,w=4.4,trunk=1.3,n=2200,leaf=.18,k=20,a=(.024,.060,.018),b=(.066,.120,.032),bark=(.13,.105,.08),flat=1.15,blobs=17),
+ 'ghaf':dict(h=6.8,w=4.3,trunk=.6,n=1700,leaf=.15,k=17,a=(.055,.082,.026),b=(.120,.142,.048),bark=(.09,.07,.05),flat=.9,blobs=15),
  'bush':dict(h=1.7,w=1.15,trunk=.12,n=420,leaf=.10,k=16,a=(.040,.095,.025),b=(.10,.165,.045),bark=(.10,.075,.055),flat=.8,blobs=6)}
 
 def grow(c,seed):

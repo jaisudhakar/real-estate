@@ -8,7 +8,7 @@ const std = (n: string, color: string, roughness: number, metalness = 0, o: any 
 export async function surfaces() {
   const t = async (n: string, r = 1) => { const x = await tex(`tex/${n}.webp`, { srgb: true, repeat: true, aniso: 8 }); x.repeat.set(r, r); return x; };
   const [trav, pave, deck, asph] = await Promise.all([t('travertine'), t('paving'), t('deck'), t('asphalt')]);
-  std('stone', '#ffffff', .62, 0, { map: trav }); std('paving', '#a4b4c2', .85, 0, { map: pave }); std('deck', '#d8c4ae', .6, 0, { map: deck }); std('asphalt', '#ffffff', .92, 0, { map: asph });
+  std('stone', '#ffffff', .62, 0, { map: trav }); std('paving', '#d4dcdc', .85, 0, { map: pave }); std('deck', '#a9b3ad', .6, 0, { map: deck }); std('asphalt', '#ffffff', .92, 0, { map: asph });
   std('bronze', '#9b8568', .38, 1); std('darkbronze', '#33291f', .42, .7); std('render', '#cfc5b8', .7); std('plaster', '#d8cfc2', .8); std('black', '#0d0c0b', .3); std('hedge', '#26401a', .95); std('soil', '#2a2018', 1); std('white', '#efeae1', .7);
   std('glow', '#000000', 1, 0, { emissive: '#ffb469', emissiveIntensity: 1 }); std('soffit', '#5a3a26', .55, 0, { map: deck });
   MAT.glow.onBeforeCompile = s => { s.uniforms.uLamp = U.uLamp; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLamp;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= uLamp * 6.;'); };
@@ -37,15 +37,18 @@ const glassMat = (mirror: number, at: { lamps: THREE.Texture; sky: THREE.Texture
     fragmentShader: GLSL + `varying vec4 vFl; varying vec3 vL, vN, vW, vC; varying vec2 vU; uniform vec4 uR[10], uE[10]; uniform float uMir, uLamp, uNight; uniform sampler2D tLa, tSk, tMa; uniform vec3 uAmb, uSunCol; uniform samplerCube uEnv;
       vec4 look(int i, vec3 h){ vec4 e = uE[i]; vec3 d = normalize(h - e.xyz); vec2 uv = vec2(atan(d.x, d.y) * .15915494 + .5, asin(clamp(d.z, -1., 1.)) * .31830989 + .5); uv = clamp(uv, vec2(.003, .006), vec2(.997, .994));
         vec2 c = vec2(mod(e.w, 3.), floor(e.w / 3.)); uv = vec2((c.x + uv.x) / 3., 1. - (c.y + 1. - uv.y) / 3.); float m = textureLod(tMa, uv, 1.).r; float s = fract(vFl.x * 13.7 + float(i) * .377); float lit = s < .17 ? .035 : .55 + .75 * fract(s * 7.1);
-        return vec4(dec(textureLod(tLa, uv, .5).rgb) * uLamp * lit * 1.7 + dec(textureLod(tSk, uv, .5).rgb) * uAmb * 1.5, m); }
+        return vec4(dec(textureLod(tLa, uv, .5).rgb) * uLamp * lit * 1.7 + dec(textureLod(tSk, uv, .5).rgb) * uAmb * 2.1, m); }
       void main(){ vec3 V = normalize(vC), N = normalize(vN); vec3 p = vec3(vL.x * uMir, -vL.z, vL.y), d = vec3(-V.x * uMir, V.z, -V.y);
         int b = vFl.w > .5 ? 5 : 0; int id = b; vec3 q = p + vec3(-N.x * uMir, N.z, 0.) * .6; float best = 1e9;
         for (int i = b; i < b + 5; i++) { if (uE[i].w < 0.) continue; vec4 r = uR[i]; vec2 o = max(max(vec2(r.x, r.z) - q.xy, q.xy - vec2(r.y, r.w)), 0.); float l = dot(o, o); if (l < best) { best = l; id = i; } }
         vec4 r = uR[id]; vec3 lo = vec3(r.x, r.z, 0.) - .02, hi = vec3(r.y, r.w, 3.05) + .02; vec3 o = clamp(p, lo + .02, hi - .02); vec3 t = max((lo - o) / d, (hi - o) / d); float tt = min(t.x, min(t.y, t.z)); vec3 h = o + d * tt;
         vec4 rm = look(id, h); vec3 beyond = skyLod(normalize(vec3(d.x * uMir, max(d.z, .02), -d.y)), 3.) * .5; vec3 inside = rm.rgb + beyond * (1. - rm.a);
         /* some panes are dressed with sheer curtains */
-        float bay = floor(vU.x / 1.55), cu = hash(vec2(bay, vFl.x * 71.)); float fold = .72 + .28 * sin(vU.x * 38. + sin(vU.x * 9.)); vec3 cloth = vec3(.78, .72, .63) * fold * (uAmb * .35 + vec3(1., .70, .42) * uLamp * .42 * (.4 + .6 * fract(cu * 9.)));
-        inside = mix(inside, cloth, cu < .20 ? .86 : cu < .30 ? .5 * step(.5, fract(vU.x / 1.55)) : 0.);
+        float bay = floor(vU.x / 1.55), bx = fract(vU.x / 1.55), cu = hash(vec2(bay, vFl.x * 71.)), run = vnoise(vec2(vU.x * .19 + vFl.x * 53., vFl.x * 31.)); float ph = vU.x * 34. + sin(vU.x * 5. + bay) * 1.6, fold = .80 + .20 * sin(ph);
+        /* the low sun falls on the cloth through the glass; the balcony above throws its shadow on the top of it */
+        float sunny = max(dot(normalize(N + vec3(-N.z, 0., N.x) * cos(ph) * .22), uSunDir), 0.) * smoothstep(0., .25, 3.0 - vL.y - .95 * uSunDir.y / max(dot(N, uSunDir), .12));
+        vec3 cloth = mix(vec3(.84, .74, .58), vec3(.62, .58, .50), fract(cu * 5.3)) * fold * (.82 + .3 * run) * (uAmb * .80 + uSunCol * sunny * .30 + vec3(1., .70, .42) * uLamp * .42 * (.4 + .6 * fract(cu * 9.)));
+        float drawn = run + (cu - .5) * .42, hang = drawn > .56 ? .94 : drawn > .42 ? .93 * step(.48, bx) : drawn > .32 ? .9 * step(.78, bx) : 0.; inside = mix(inside, cloth, hang);
         inside *= 1. + vFl.y * 1.3; inside += vec3(1., .66, .36) * vFl.y * .22; inside *= .80 + .2 * smoothstep(0., .4, vL.y);
         /* each pane sits a hair differently in its frame, so the mirrored sky breaks from pane to pane */
         vec3 n2 = normalize(N + (vec3(hash(vec2(bay, vFl.x * 9.)), hash(vec2(bay, vFl.x * 5. + 3.)), hash(vec2(bay, vFl.x * 7. + 6.))) - .5) * .022); vec3 R = reflect(-V, n2); float F = .075 + .925 * pow(1. - clamp(dot(N, V), 0., 1.), 5.);

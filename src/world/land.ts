@@ -18,7 +18,7 @@ export async function makeGround() {
         float n1 = vnoise(p * .021), n2 = vnoise(p * .085 + 7.), n3 = vnoise(p * .0062 + 3.), far = smoothstep(60., 420., cd);
         vec3 g = texture2D(tG, p / 2.3).rgb, g2 = texture2D(tG, p / 11.7 + .3).rgb; g = mix(g * g, g2 * g2, .45); vec3 mean = vec3(.095, .165, .042); g = mix(g, mean, far * .75) / mean;
         float fw = on(da.r, px), gr = on(db.r, px), bk = on(da.b, px), pa = on(db.g, px), rd = on(db.b, px);
-        vec3 rough = mix(vec3(.060, .098, .026), vec3(.118, .135, .045), smoothstep(.25, .8, n1 * .6 + n3 * .5)) * (.72 + .5 * n2);
+        vec3 rough = mix(vec3(.050, .108, .022), vec3(.098, .148, .036), smoothstep(.25, .8, n1 * .6 + n3 * .5)) * (.72 + .5 * n2);
         vec2 q = mat2(.83, .56, -.56, .83) * p; float st = smoothstep(-.25, .25, sin(q.x * .52)) * .5 + smoothstep(-.25, .25, sin(q.y * .52)) * .5;
         vec3 fair = mix(vec3(.088, .165, .040), vec3(.122, .212, .056), st) * (.88 + .22 * n1);
         vec2 q2 = p * .9; vec3 green = mix(vec3(.112, .225, .070), vec3(.130, .252, .082), step(0., sin(q2.x + q2.y)));
@@ -28,7 +28,7 @@ export async function makeGround() {
         float ln = smoothstep(.12, .05, abs((db.b - .5) * 32. + 4.2)); 
         gWater = on(da.g, px); float bank = smoothstep(3.2, 0., (da.g - .5) * 32.); col = mix(col, vec3(.10, .095, .06) * (.7 + .6 * n2), bank * .55 * (1. - gWater)); col = mix(col, vec3(.010, .022, .022), gWater);
         /* desert and suburb beyond the course */
-        float out1 = smoothstep(560., 900., length(p * vec2(1., 1.06)) + (n3 - .5) * 260.); col = mix(col, mix(vec3(.175, .150, .095), vec3(.10, .115, .05), n1) * (.75 + .4 * n2), out1 * .85 * (1. - rd));
+        float out1 = smoothstep(560., 900., length(p * vec2(1., 1.06)) + (n3 - .5) * 260.); col = mix(col, mix(vec3(.150, .145, .080), vec3(.072, .110, .038), n1) * (.75 + .4 * n2), out1 * .85 * (1. - rd));
         diffuseColor.rgb = col; `)
       .replace('#include <opaque_fragment>', `
         if (gWater > .002) { vec3 V = normalize(cameraPosition - vW); float t = uTime; vec2 w = vW.xz; float k = 1. / (1. + cd * .006);
