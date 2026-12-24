@@ -17,7 +17,7 @@ export class Rig {
   pose() {
     const s = get(), a = this.aspect, port = a < 1; const orbit = (t: THREE.Vector3, r: number, az: number, el: number, f: number, sx = 0) => { const p = V(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(r).add(t); return { p, look: t, f, sx }; };
     if (s.view === 'tower') { const el = clamp(.075 + this.pitch, -.02, .62), r = (port ? 125 / Math.max(a, .42) * .92 : 194) / this.zoom; const t = V(0, lerp(port ? 36 : 46.5, 42, clamp(this.zoom - 1)), 0); const o = orbit(t, r, .16 + this.yaw, el, 31); o.p.y = Math.max(o.p.y, 4); return o; }
-    if (s.view === 'floor') { const r = current(), T = TOWERS[r.tower]; return orbit(V(T.x, PODIUM + r.index * FH + .4, port ? 5.5 : .6), (port ? 34 / Math.max(a, .45) : a < 1.4 ? 54 : 47) / this.zoom, .20 * T.mirror + this.yaw, clamp(.90 + this.pitch, .42, 1.42), 36, port ? 0 : .13); }
+    if (s.view === 'floor') { const r = current(), T = TOWERS[r.tower]; return orbit(V(T.x, PODIUM + r.index * FH + .4, port ? 5.5 : .6), (port ? 34 / Math.max(a, .45) : a < 1.4 ? 50 : 39) / this.zoom, .20 * T.mirror + this.yaw, clamp(.90 + this.pitch, .42, 1.42), 36, port ? 0 : .13); }
     if (s.view === 'arrival') { const S = SPOTS[s.spot], d = S.look.clone().sub(S.pos); const y = Math.atan2(d.x, -d.z) + clamp(this.yaw, -1.15, 1.15) * -1, e = clamp(Math.atan2(d.y, Math.hypot(d.x, d.z)) + this.pitch * .8, -.35, .75); return { p: S.pos.clone(), look: V(Math.sin(y) * Math.cos(e), Math.sin(e), -Math.cos(y) * Math.cos(e)).add(S.pos), f: (port ? S.fov * 1.3 : S.fov) / this.zoom, sx: 0 }; }
     const r = current(), rm = r.rooms[s.room], p = this.roomPos ?? Pano.eye(r, rm), y = this.heading - this.yaw, e = clamp(this.pitch, -1.35, 1.35); return { p: p.clone(), look: V(Math.sin(y) * Math.cos(e), Math.sin(e), -Math.cos(y) * Math.cos(e)).add(p), f: (port ? 74 : 60) / this.zoom, sx: 0 };
   }
@@ -38,7 +38,7 @@ export class Rig {
     const P = this.pose(), e = this.k < .5 ? 4 * this.k ** 3 : 1 - (-2 * this.k + 2) ** 3 / 2, u = 1 - e, cam = this.cam; this.m.lookAt(P.p, P.look, cam.up); this.q.setFromRotationMatrix(this.m);
     if (this.k < 1) { cam.position.set(0, 0, 0).addScaledVector(this.from.p, u * u).addScaledVector(this.mid, 2 * u * e).addScaledVector(P.p, e * e); cam.quaternion.copy(this.from.q).slerp(this.q, e); cam.fov = lerp(this.from.f, P.f, e); this.sx = lerp(this.from.s, P.sx, e); }
     else { cam.position.copy(P.p); cam.quaternion.copy(this.q); cam.fov = P.f; this.sx = P.sx; }
-    cam.aspect = this.aspect; cam.near = v === 'room' && this.k > .9 ? .2 : clamp(cam.position.y * .02, .15, 2); if (Math.abs(this.sx) > .001) cam.setViewOffset(1000, 1000, -this.sx * 1000, 0, 1000, 1000); else if (cam.view) cam.clearViewOffset(); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    cam.aspect = this.aspect; cam.near = v === 'room' && this.k > .9 ? .2 : clamp(cam.position.y * .02, .15, 2); if (Math.abs(this.sx) > .001) { cam.setViewOffset(1000, 1000, -this.sx * 1000, 0, 1000, 1000); cam.aspect = this.aspect; /* the call above resets it to a square and stretches the picture */ } else if (cam.view) cam.clearViewOffset(); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }
   /** still on its way somewhere? */
   get moving() { return this.k < 1 || this.held || Math.abs(this.ty - this.yaw) + Math.abs(this.tp - this.pitch) + Math.abs(this.tz - this.zoom) > .0015; }
