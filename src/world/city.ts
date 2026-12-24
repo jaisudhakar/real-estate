@@ -37,15 +37,28 @@ export function makeCity() {
     vertexShader: `attribute vec3 aS; varying vec3 vS, vN, vW; varying vec2 vU; void main(){ vS = aS; vN = normal; vU = uv; vW = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`,
     fragmentShader: GLSL + `varying vec3 vS, vN, vW; varying vec2 vU; uniform vec3 uSunCol, uAmb, uGnd; uniform float uCity, uNight, uTime;
       void main(){ vec3 N = normalize(vN), V = normalize(cameraPosition - vW); float kd = vS.y, sd = vS.x;
-        vec3 wall = mix(vec3(.40,.38,.35), vec3(.15,.18,.22), smoothstep(.2, .9, fract(sd * 7.3))); wall = mix(wall, vec3(.42,.33,.25), step(.80, fract(sd * 3.1)) * .7);
+        float pk = fract(sd * 7.31); vec3 wall = pk < .24 ? vec3(.58,.55,.50) : pk < .42 ? vec3(.44,.35,.25) : pk < .56 ? vec3(.30,.29,.28) : pk < .70 ? vec3(.36,.22,.15) : pk < .84 ? vec3(.10,.12,.14) : vec3(.62,.62,.62);
+        bool glassy = kd > .5 && kd < 1.5 || pk > .70 && pk < .84; vec3 tint = mix(vec3(.62,.84,1.), vec3(.70,.95,.88), fract(sd * 23.)); tint = mix(tint, vec3(1.,.82,.60), step(.8, fract(sd * 11.7)));
         vec2 cs = kd < .5 ? vec2(3.2, 3.7) : kd < 1.5 ? vec2(1.7, 3.8) : kd < 2.5 ? vec2(7., 3.6) : vec2(2.4, 7.4); vec2 q = vU / cs, id = floor(q), f = fract(q); vec2 fw = fwidth(q);
-        vec2 lo = kd < 1.5 ? vec2(.16, .22) : vec2(.05, .30); float win = smoothstep(lo.x - fw.x, lo.x + fw.x, f.x) * smoothstep(1. - lo.x + fw.x, 1. - lo.x - fw.x, f.x) * smoothstep(lo.y - fw.y, lo.y + fw.y, f.y) * smoothstep(.96 + fw.y, .96 - fw.y, f.y);
-        float av = (1. - 2. * lo.x) * (.96 - lo.y), md = clamp(max(fw.x, fw.y) * 1.3 - .35, 0., 1.); win = mix(win, av, md); if (vS.z > .5 || kd > 3.5) win = 0.;
-        float nl = max(dot(N, uSunDir), 0.); vec3 sk = mix(uGnd, uAmb, N.y * .5 + .5); vec3 c = wall * (uSunCol * nl * .9 + sk); c *= .55 + .45 * smoothstep(0., 60., vW.y);
-        float F = .10 + .75 * pow(1. - max(dot(N, V), 0.), 4.); vec3 R = reflect(-V, N); R.y = abs(R.y); c = mix(c, vec3(.03,.035,.04) * sk * 3. + skyLod(R, 3.) * F, win);
-        float h = hash(id + sd * 91.), fl = hash(vec2(id.y, sd * 53.)), on = step(1. - mix(.20, .40, fract(sd * 5.7)), h) ; on = max(on, step(.965, fl) * .8); vec3 lc = mix(vec3(1., .66, .34), vec3(.92, .90, .85), step(.72, fract(h * 17.))); 
+        vec2 lo = glassy ? vec2(.05, .13) : kd < 1.5 ? vec2(.20, .26) : vec2(.07, .32); float win = smoothstep(lo.x - fw.x, lo.x + fw.x, f.x) * smoothstep(1. - lo.x + fw.x, 1. - lo.x - fw.x, f.x) * smoothstep(lo.y - fw.y, lo.y + fw.y, f.y) * smoothstep(.96 + fw.y, .96 - fw.y, f.y);
+        float av = (1. - 2. * lo.x) * (.96 - lo.y), md = clamp(max(fw.x, fw.y) * 1.3 - .35, 0., 1.); win = mix(win, av, md);
+        // the big parts of a front, which still show from far away: piers, plant floors, a crown, dark and light bays
+        float bay = 6. + 7. * fract(sd * 13.7), bu = vU.x / bay, bw = fwidth(bu), pier = 1. - smoothstep(.09, .09 + bw, abs(fract(bu) - .5) * 2. < 1. ? min(fract(bu), 1. - fract(bu)) : 1.); pier = mix(pier, .18, clamp(bw * 1.4 - .3, 0., 1.)) * (glassy ? .45 : 1.);
+        float pl = 38. + 30. * fract(sd * 29.), py = fract(vW.y / pl + .2), pw = fwidth(vW.y / pl), plant = smoothstep(.0, pw, py) * smoothstep(5.5 / pl + pw, 5.5 / pl, py) * step(30., vW.y);
+        vec2 bl = vec2(floor(bu), floor(vW.y / (cs.y * 3.))); float tone = hash(bl + sd * 71.), dark = hash(vec2(floor(bu * .5), sd * 37.));
+        win *= 1. - pier * .85; win = mix(win, .0, plant); wall *= (.86 + .22 * tone) * (1. - .16 * step(.6, dark)); wall = mix(wall, wall * .30, plant);
+        wall *= .88 + .16 * vnoise(vec2(vU.x * .35, vW.y * .05) + sd * 40.);     // rain marks
+        if (vS.z > .5 || kd > 3.5) win = 0.; if (vS.z > .5) wall = vec3(.26,.25,.24) * (.7 + .5 * hash(floor(vW.xz / 5.)));
+        float nl = max(dot(N, uSunDir), 0.); vec3 sk = mix(uGnd, uAmb, N.y * .5 + .5);
+        // neighbours throw their shadow on the lower floors
+        vec2 sq = vec2(dot(vW.xz, vec2(uSunDir.z, -uSunDir.x)) / 34. + sd * 9., sd * 17.); float sh = mix(vnoise(sq), step(.5, hash(floor(sq * 1.3))), .45) * 95. - 12.; nl *= mix(.10, 1., smoothstep(sh - 3., sh + 3., vW.y));
+        vec3 c = wall * (uSunCol * nl * .95 + sk * .85); c *= .42 + .58 * smoothstep(0., 70., vW.y);
+        float h0 = hash(id + sd * 91.); float F = .06 + .75 * pow(1. - max(dot(N, V), 0.), 4.); vec3 R = reflect(-V, N); R.y = abs(R.y); float pane = hash(id + sd * 13.); vec3 rf = skyLod(normalize(R + (vec3(pane, hash(id + 3.), 0.) - .5) * .05 * (1. - md)), 2.5) * mix(.18, 1., smoothstep(-.05, .30, R.y + (vW.y - 60.) / 400.));
+        vec3 gl = vec3(.035,.045,.055) * sk * 2. + rf * tint * (glassy ? max(F, .34) : max(F * .8, .14)) * (.72 + .5 * mix(pane, .5, md)); gl += uSunCol * pow(max(dot(reflect(-V, N), uSunDir), 0.), 220.) * 2.5;
+        gl = mix(gl, wall * sk * 1.1 + vec3(.05), step(.80, fract(h0 * 7.)) * .55 * (1. - md) * (1. - uNight)); c = mix(c, gl, win);
+        float h = h0, fl = hash(vec2(id.y, sd * 53.)), on = step(1. - mix(.20, .40, fract(sd * 5.7)), h) ; on = max(on, step(.965, fl) * .8); vec3 lc = mix(vec3(1., .66, .34), vec3(.92, .90, .85), step(.72, fract(h * 17.))); 
         c += lc * mix(on * (.25 + 1.1 * fract(h * 31.)), .15, md) * win * uCity * 1.5; c += vec3(1., .72, .42) * uCity * .05 * exp(-vW.y * .035);
-        gl_FragColor = vec4(haze(c, vW, 1.25), 1.); }`,
+        gl_FragColor = vec4(haze(c, vW, 1.02), 1.); }`,
   });
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false;
   const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(lamps, 3));

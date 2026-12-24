@@ -16,15 +16,33 @@ function court() {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, { tP: { value: MAT.paving.map }, tA: { value: MAT.asphalt.map } }, pick('uNight', 'uLamp'));
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW; uniform sampler2D tP, tA; uniform float uNight, uLamp; float gA;
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW; uniform sampler2D tP, tA; uniform float uNight, uLamp; float gA, gR;
+      float h2(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+      float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h2(i), h2(i+vec2(1,0)), f.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x), f.y); }
+      float line(float d, float w){ float k = max(fwidth(d), .002); return smoothstep(w + k, w, abs(d)) * min(1., w / k * 1.4); }
+      /* worn asphalt, in real reflectance. u runs along the lane, v across it, e is the distance in from the kerb */
+      vec3 asphalt(vec2 p, float u, float v, float e){
+        float far = max(fwidth(p.x), fwidth(p.y)), near = smoothstep(.016, .004, far);
+        float g = texture2D(tA, p / 2.1).r * .62 + texture2D(tA, p.yx / 5.3 + .37).r * .38; g = clamp(g / .0163, .35, 2.4);
+        float big = n2(p * .23) * .6 + n2(p * .71 + 9.) * .4, mid = n2(p * 2.3 + 3.);
+        float a = .088 * mix(1., g, .85) * (.80 + .34 * big) * (.94 + .12 * mid);
+        vec2 gp = p * 95.; float st = h2(floor(gp)); a *= 1. + near * (step(.90, st) * 1.1 - step(st, .22) * .42);          // the stones in it
+        float tr = exp(-pow((abs(v) - .82) / .34, 2.)); a *= 1. - .20 * tr * (.6 + .4 * n2(vec2(u * .4, v * 3.)));             // where the wheels go
+        a *= 1. - .30 * smoothstep(.35, .0, abs(v)) * smoothstep(.45, .8, n2(vec2(u * .55, 4.)));                               // drips between them
+        a *= 1. - .42 * line(v + 1.9 + .05 * n2(vec2(u * .8, 1.)), .012) - .35 * line(fract(u / 13. + .31) * 13. - 6.5 + .06 * n2(vec2(v * 2., 7.)), .014);   // seams between two pours
+        float cr = abs(p.x * .36 + p.y * .21 + 1.5 * n2(p * .35) + .35 * n2(p * 1.9) + .10 * n2(p * 7.) - 9.6); cr = min(cr, abs(p.y * .30 - p.x * .12 + 1.7 * n2(p * .30 + 5.) + .30 * n2(p * 2.1) + .09 * n2(p * 8.) - 17.4)); a *= 1. - .34 * smoothstep(max(fwidth(cr) * 1.3, .005), 0., cr) * smoothstep(.35, .6, n2(p * .5 + 30.)); // a few cracks
+        vec2 q = p - vec2(-7.6, 29.4); float pt = max(abs(q.x) - 1.3, abs(q.y) - .8); a *= mix(1., .72, smoothstep(.02, -.02, pt)); a *= 1. - .4 * line(pt, .018);    // one repair
+        float dust = smoothstep(.55, .0, e + .25 * mid); a = mix(a, .15, dust * .45); gR = .93 - .13 * tr;
+        a *= 1. - .55 * exp(-e * 11.); return a * mix(vec3(1.07, 1.04, .74), vec3(1.14, 1.02, .72), dust); }
       float aa(float d){ float w = max(fwidth(d), .01); return smoothstep(w, -w, d); }`)
       .replace('#include <map_fragment>', `vec2 p = vW.xz, c = p - vec2(${COURT.x.toFixed(1)}, ${COURT.z.toFixed(1)}); float r = length(c); 
-        vec3 pave = texture2D(tP, p / 4.8).rgb * vec3(1.12, 1.16, 1.20); vec3 as = texture2D(tA, p / 3.5).rgb * vec3(2.95, 2.55, 2.10) * (.86 + .22 * texture2D(tA, p / 17.).r * 8.);
+        vec3 pave = texture2D(tP, p / 4.8).rgb * vec3(1.12, 1.16, 1.20); 
         float ring = max(abs(r - 16.2) - 5.2, 0.); float exitD = max(abs(p.x) - 4.2, 62. - p.y), side = max(abs(p.y - 27.) - 3.6, abs(p.x) - 40.); float road = min(abs(r - 16.2) - 5.2, min(exitD, side)); 
-        vec3 col = pave; float band = aa(abs(road - .28) - .28); col = mix(col, vec3(.66, .61, .54) * (.85 + .15 * step(.06, fract(atan(c.x, c.y) * 24.))), band); gA = aa(road); col = mix(col, as, gA);
+        vec3 col = pave; float band = aa(abs(road - .28) - .28); col = mix(col, vec3(.66, .61, .54) * (.85 + .15 * step(.06, fract(atan(c.x, c.y) * 24.))), band); gA = aa(road); float onRing = step(abs(r - 16.2) - 5.2, min(exitD, side)), onSide = step(side, exitD); vec2 uv = onRing > .5 ? vec2(atan(c.x, c.y) * 16.2, (r - 16.2) * .72) : onSide > .5 ? vec2(p.x, p.y - 27.) : vec2(p.y, p.x);
+        col *= 1. - .30 * smoothstep(.62, .50, road) * smoothstep(.44, .54, road);
         float cob = aa(abs(r - 10.4) - .62); vec2 cq = vec2(atan(c.x, c.y) * 34., r * 3.4); float cs = smoothstep(.0, .12, fract(cq.x + .5 * floor(cq.y))) * smoothstep(.0, .14, fract(cq.y)); col = mix(col, vec3(.40, .37, .34) * (.45 + .55 * cs) * (.8 + .4 * fract(sin(dot(floor(cq), vec2(12.9, 78.2))) * 437.)), cob);
-        col = mix(col, vec3(.72, .68, .60), aa(abs(r - 16.2) - .07) * .0); diffuseColor.rgb = col * col * 1.15;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(.72, .80, gA);')
+        col = mix(col, vec3(.72, .68, .60), aa(abs(r - 16.2) - .07) * .0); vec3 lin = col * col * 1.15; diffuseColor.rgb = mix(lin, asphalt(p, uv.x, uv.y, max(-road, 0.)) * (1. - cob) + lin * cob, gA);`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(.72, gR, gA);')
       .replace('#include <emissivemap_fragment>', `vec3 warm = vec3(1., .60, .30) * uLamp; float e = exp(-max(vW.z - 17., 0.) * .19) * exp(-pow(abs(vW.x) / 22., 4.)) * .55 + exp(-abs(r - 9.2) * .75) * .34 + exp(-length(p - vec2(33., 27.)) * .19) * .42; vec2 gq = vec2(atan(c.x, c.y) / .5236, r); gq.x = (fract(gq.x) - .5) * .5236 * r; e += exp(-length(gq - vec2(0., 22.6)) * 1.15) * .9; totalEmissiveRadiance += diffuseColor.rgb * warm * e * 2.6;`);
   };
   const g = new THREE.PlaneGeometry(112, 120); g.rotateX(-Math.PI / 2); g.translate(0, .035, 28); const o = new THREE.Mesh(g, m); o.receiveShadow = true; return o;
