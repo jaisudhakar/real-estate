@@ -4,17 +4,16 @@ import { U, SKY, GLSL, tex, dirFrom, SUN_AZ, clamp, lerp, pick, smooth } from '.
 /* one clock for all light. Hours: 15.5 afternoon, 17.67 golden, 19.75 dusk, 21.67 night */
 const HOURS = [15.5, 17.67, 19.75, 21.67], c = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
 const K = [
-  { sun: c(4.3, 3.95, 3.45), el: 36, amb: c(.40, .50, .66), gnd: c(.12, .13, .08), exp: 1.0, lamp: .10, city: 0, night: 0, haze: .42, env: 1 },
-  { sun: c(4.6, 2.65, 1.30), el: 12, amb: c(.36, .37, .43), gnd: c(.13, .11, .07), exp: 1.02, lamp: .26, city: .06, night: .05, haze: .62, env: 1 },
-  { sun: c(.34, .16, .10), el: 5, amb: c(.185, .205, .30), gnd: c(.03, .028, .03), exp: 1.62, lamp: .50, city: .55, night: .55, haze: .60, env: 1 },
-  { sun: c(.060, .078, .118), el: 34, amb: c(.026, .036, .062), gnd: c(.008, .009, .010), exp: 2.35, lamp: .42, city: .32, night: 1, haze: .7, env: 1 },
+  { sun: c(5.0, 4.5, 3.8), el: 36, amb: c(.32, .42, .60), gnd: c(.12, .13, .08), exp: 1.0, lamp: .10, city: 0, night: 0, haze: .27, env: 1 },
+  { sun: c(5.0, 3.45, 2.10), el: 14, amb: c(.35, .42, .55), gnd: c(.12, .125, .07), exp: 1.16, lamp: .16, city: .02, night: .04, haze: .36, env: 1 },
+  { sun: c(.34, .16, .10), el: 5, amb: c(.185, .205, .30), gnd: c(.03, .028, .03), exp: 1.62, lamp: .50, city: .55, night: .55, haze: .43, env: 1 },
+  { sun: c(.060, .078, .118), el: 34, amb: c(.026, .036, .062), gnd: c(.008, .009, .010), exp: 2.35, lamp: .42, city: .32, night: 1, haze: .55, env: 1 },
 ];
 export class Sky {
-  mesh: THREE.Mesh; time = 19.75; target = 19.75; exposure = 1.6; pics: THREE.Texture[]; version = 0;
+  mesh: THREE.Mesh; private names = ['afternoon', 'golden', 'dusk', 'night']; time = 17.67; target = 17.67; exposure = 1.6; pics: THREE.Texture[] = []; version = 0;
   light = new THREE.DirectionalLight(0xffffff, 1);
   async load() {
-    this.pics = await Promise.all(['afternoon', 'golden', 'dusk', 'night'].map(n => tex(`sky/${n}.webp`)));
-    this.pics.forEach(t => { t.wrapS = THREE.RepeatWrapping; t.anisotropy = 1; });
+    await Promise.all([1, 2].map(i => this.pic(i)));       // the site opens at dusk: the other two skies follow later
     const m = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, depthTest: true, uniforms: { ...SKY, ...pick('uDisc', 'uSunCol', 'uMoon', 'uMoonDir') },
       vertexShader: `varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position, 1.); gl_Position = p.xyww; }`,
@@ -30,6 +29,8 @@ export class Sky {
     const l = this.light; l.castShadow = true; l.shadow.bias = -.0004; l.shadow.normalBias = .12; l.shadow.radius = 3;
     this.apply();
   }
+  private async pic(i: number) { const t = await tex(`sky/${this.names[i]}.webp`); t.wrapS = THREE.RepeatWrapping; t.anisotropy = 1; this.pics[i] = t; }
+  async rest() { await Promise.all([0, 3].map(i => this.pic(i))); this.apply(); }
   /** returns true while the light is still gliding */
   update(dt: number) {
     const d = this.target - this.time; if (Math.abs(d) < .002) { if (d) { this.time = this.target; this.apply(); return true; } return false; }
@@ -38,7 +39,7 @@ export class Sky {
   apply() {
     this.version++; const t = clamp(this.time, HOURS[0], 22); let i = 0; while (i < 2 && t > HOURS[i + 1]) i++;
     const f = clamp((t - HOURS[i]) / (HOURS[i + 1] - HOURS[i])), a = K[i], b = K[i + 1];
-    U.uSkyA.value = this.pics[i]; U.uSkyB.value = this.pics[i + 1]; U.uSkyMix.value = smooth(.12, .88, f);        // hold each painted hour for a while
+    U.uSkyA.value = this.pics[i] ?? this.pics[1]; U.uSkyB.value = this.pics[i + 1] ?? this.pics[2]; U.uSkyMix.value = smooth(.12, .88, f);        // hold each painted hour for a while
     const m = (k: string) => lerp((a as any)[k], (b as any)[k], f); this.exposure = m('exp'); U.uLamp.value = m('lamp'); U.uCity.value = m('city'); U.uNight.value = m('night'); U.uHaze.value = m('haze');
     U.uAmb.value.lerpColors(a.amb, b.amb, f); U.uGnd.value.lerpColors(a.gnd, b.gnd, f);
     // after dusk the moon takes over as the light that casts shadows; the swap happens while both are weak

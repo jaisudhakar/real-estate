@@ -1,7 +1,7 @@
 import { RESIDENCES, byId, BRAND } from '../data/residences';
 import { get, set, on } from '../store';
-import type { Stage } from '../world/stage';
-export function booking(stage: Stage) {
+import type { Show } from '../show';
+export function booking(stage: Pick<Show, 'paused'>) {
   const d = document.createElement('dialog'); d.className = 'bk'; d.setAttribute('aria-labelledby', 'bk-t'); document.body.append(d);
   const open = () => {
     const s = get(), min = new Date(Date.now() + 864e5).toISOString().slice(0, 10); let pre = byId(s.residence)!; if (pre.status === 'sold') pre = RESIDENCES.find(r => r.status === 'available' && r.plan === pre.plan)!;

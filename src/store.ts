@@ -1,7 +1,7 @@
 import { byId, RESIDENCES, type Residence } from './data/residences';
 export type View = 'tower' | 'floor' | 'room' | 'arrival';
 export interface State { view: View; residence: string; room: number; spot: number; time: number; hover: string | null; booking: boolean; list: boolean; ready: boolean }
-const s: State = { view: 'tower', residence: '13B', room: 0, spot: 1, time: 19.75, hover: null, booking: false, list: false, ready: false };
+const s: State = { view: 'tower', residence: '13B', room: 0, spot: 1, time: 17.67, hover: null, booking: false, list: false, ready: false };
 type Fn = (s: State, prev: State) => void;
 const subs = new Set<Fn>();
 export const get = () => s;

@@ -12,11 +12,12 @@ const M: Record<string, [string, number, number, string?, number?]> = {
 };
 const EMIT: Record<string, [string, number]> = { onyx_amber: ['#ffffff', 1.5], led: ['#ffe9cf', 6], glow: ['#ffcf95', 5], fire: ['#ff7a22', 11], water: ['#1fb5b0', .55], pooltile: ['#1fb5b0', .8] };
 const LIFT = new THREE.Vector2(plans.lift[0], -plans.lift[1]);
+const shared: Record<string, Promise<THREE.Texture>> = {};     // both plans use the same marble and wood
 export class Floor {
-  group = new THREE.Group(); reveal = { value: 0 }; private mats: THREE.Material[] = [];
+  group = new THREE.Group(); ready = false; reveal = { value: 0 }; private mats: THREE.Material[] = [];
   async load(id: string) {
-    const [g, lm, sk] = await Promise.all([gltf.loadAsync(`${A}floors/${id}.glb`), tex(`floors/${id}_lamps.webp`), tex(`floors/${id}_sky.webp`)]); lm.flipY = sk.flipY = false; lm.needsUpdate = sk.needsUpdate = true;
-    const pics: Record<string, THREE.Texture> = {}; await Promise.all(Object.entries(M).filter(e => e[1][3]).map(async ([k, v]) => { const t = pics[k] = await tex(`tex/${v[3]}.webp`, { srgb: true, repeat: true, aniso: 8 }); t.flipY = true; }));
+    const [g, lm, sk] = await Promise.all([gltf.loadAsync(`${A}floors/${id}.glb`), tex(`floors/${id}_lamps.webp`, { flip: false }), tex(`floors/${id}_sky.webp`, { flip: false })]);
+    const pics: Record<string, THREE.Texture> = {}; await Promise.all(Object.entries(M).filter(e => e[1][3]).map(async ([k, v]) => { pics[k] = await (shared[k] ??= tex(`tex/${v[3]}.webp`, { srgb: true, repeat: true, aniso: 4 })); }));
     g.scene.traverse((o: any) => {
       if (!o.isMesh) return; const src = o.material as THREE.MeshStandardMaterial, n = src.name.replace(/^S_/, ''), d = src.name.startsWith('S_') ? M[n] : null; let m: THREE.MeshStandardMaterial;
       if (d) { m = new THREE.MeshStandardMaterial({ color: d[0], roughness: d[1], metalness: d[2], map: pics[n] ?? null, side: ['curtain', 'glow', 'fire', 'rug', 'marble', 'herringbone', 'travertine'].includes(n) ? THREE.DoubleSide : THREE.FrontSide }); if (EMIT[n]) { m.emissive.set(EMIT[n][0]); m.emissiveIntensity = EMIT[n][1]; if (pics[n]) m.emissiveMap = pics[n]; } if (n === 'water') { m.transparent = true; m.opacity = .72; } }

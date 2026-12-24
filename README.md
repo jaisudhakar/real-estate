@@ -18,7 +18,11 @@ npm run dev
 npm run build
 ```
 
-The build lands in `dist/` and is plain static files: any web host will serve it.
+```bash
+npm run preview
+```
+
+The last command shows the built version, which loads faster than `npm run dev`. The build lands in `dist/` and is plain static files: any web host will serve it.
 
 ## What is in it
 
@@ -32,6 +36,22 @@ The build lands in `dist/` and is plain static files: any web host will serve it
 The slider moves one clock that drives the sky, sun, lamps, city windows and room light together.
 
 Keys: arrows look round, `1` to `5` enter a room, `[` and `]` change room, `Esc` goes back.
+
+## Speed
+
+The towers appear first; furniture, cars and rooms follow in the background. The site measures the machine it runs on and picks the sharpness it can keep up with (`src/world/quality.ts`). Add `?q=0`, `?q=1` or `?q=2` to the address to see it as no graphics card, a normal laptop or a strong one would.
+
+### The light version
+
+Computers that cannot keep up get ready-made pictures instead of live 3D: the same homes, rooms, floor list, time slider and booking form, plus a film of about a minute. It loads in well under a megabyte. It appears by itself when
+
+- the browser has no WebGL, or draws without the graphics card
+- the device has 2 GB of memory or less, or asks for less data
+- the 3D takes more than 15 seconds to load, keeps crawling, or never finished loading on the last visit
+
+Visitors can change over at any time with **Light version** and **Try 3D**, and the site remembers their choice. Add `?light` or `?3d` to the address to see one or the other.
+
+The pictures are in `public/assets/light`, the film is `public/assets/film.mp4`. **After changing the building, a room or the light, take the pictures again** with `node tools/pictures.cjs http://localhost:4173` while `npm run preview` is running (it needs Playwright).
 
 ## Make it yours
 
