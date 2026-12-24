@@ -6,9 +6,9 @@ import { clamp, lerp } from './shared';
 import { COURT } from './arrival';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2;
 export const SPOTS = [
-  { name: 'Entrance', note: 'Double-height lobby', at: V(0, 3.4, 15), pos: V(-9.5, 1.9, 37.5), look: V(1.2, 4.4, 14), fov: 50 },
-  { name: 'Fountain court', note: 'Drop-off by the water', at: V(COURT.x, 5.4, COURT.z), pos: V(16.5, 3.1, 70), look: V(-3.2, 7.4, 26), fov: 46 },
-  { name: 'Porte-cochère', note: 'Covered private drive', at: V(33, 5.6, 27), pos: V(13.5, 2.1, 40.5), look: V(33, 3.2, 25), fov: 46 },
+  { at: V(0, 3.4, 15), pos: V(-9.5, 1.9, 37.5), look: V(1.2, 4.4, 14), fov: 50 },
+  { at: V(COURT.x, 5.4, COURT.z), pos: V(16.5, 3.1, 70), look: V(-3.2, 7.4, 26), fov: 46 },
+  { at: V(33, 5.6, 27), pos: V(13.5, 2.1, 40.5), look: V(33, 3.2, 25), fov: 46 },
 ];
 /* the visitor's own turn and zoom are part of every pose, also in flight, so nothing snaps on landing */
 export class Rig {

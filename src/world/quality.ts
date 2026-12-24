@@ -3,7 +3,7 @@ import { clamp, mobile } from './shared';
 /* How much drawing this machine can take. Start modest, measure, climb only when there is room.
    tier 2: a real graphics card, 1: built-in graphics and phones, 0: no graphics chip at all (the processor draws every pixel) */
 export class Quality {
-  tier: 0 | 1 | 2; pr: number; soft: boolean; private cap: number; private big: boolean; private seen: number[] = []; private sum = 0; private good = 0; private hold = 0; private wait = 15; private before: [number, number] | null = null;
+  tier: 0 | 1 | 2; pr: number; soft: boolean; private cap: number; private big: boolean; private seen: number[] = []; private sum = 0; private good = 0; private hold = 0; private wait = 15; private before: [number, number] | null = null; private poor = 0; /** true once when nothing more can be saved and it still crawls */ stuck = false;
   constructor(gl: WebGLRenderer) {
     const g = gl.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'), name = String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)); this.big = g.getParameter(g.MAX_TEXTURE_SIZE) >= 6144; this.soft = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
     this.tier = this.soft ? 0 : mobile || /intel(?!.*\barc\b)|mali|adreno|powervr|videocore|radeon(\(tm\))? graphics|vega \d/i.test(name) ? 1 : 2; const ask = new URLSearchParams(location.search).get('q'); if (ask && /^[012]$/.test(ask)) this.tier = +ask as 0;      // ?q=0, 1 or 2 to try another machine's picture
@@ -20,7 +20,7 @@ export class Quality {
   /** one frame took this long; true when the picture size or the tier has to change */
   frame(ms: number): boolean {
     this.hold -= ms / 1000; this.seen.push(Math.min(ms, 1500)); this.sum += Math.min(ms, 1500); if (this.seen.length < 14 && !(this.sum > 800 && this.seen.length >= 3)) return false;
-    const ft = this.seen.sort((a, b) => a - b)[this.seen.length >> 1]; this.seen = []; this.sum = 0; const pr = this.pr, tier = this.tier;
+    const ft = this.seen.sort((a, b) => a - b)[this.seen.length >> 1]; this.seen = []; this.sum = 0; const pr = this.pr, tier = this.tier; if (ft > 250 || (tier === 0 && ft > 90 && pr <= this.floor * 1.02)) { if (++this.poor === 4) this.stuck = true; } else this.poor = 0;
     if (ft > 27) {
       this.good = 0; if (this.before && ft > this.before[0] * .93 && ft < 37) { this.pr = this.before[1]; this.before = null; this.hold = 1e9; this.cap = this.pr; return this.pr !== pr; }      // the screen itself runs at 30: smaller pictures do not help
       if (this.hold > 1e8 && ft < 37) return false; this.before = [ft, pr];

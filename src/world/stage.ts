@@ -5,10 +5,11 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { U, tex, clamp, mobile, lerp, upload, nextFrame } from './shared'; import { Quality } from './quality'; import { Shade } from './shade';
 import { Sky } from './sky'; import { makeGround, makeTrees } from './land'; import { makeCity } from './city'; import { Tower, surfaces } from './tower'; import { makeArrival, nearTrees, makeCars } from './arrival'; import { Floor } from './floor'; import { Pano, type Size } from './pano'; import { Rig, SPOTS } from './rig';
-import { get, set, on, current, go } from '../store';
+import { get, on, current } from '../store'; import type { Show } from '../show';
 import { TOWERS, PODIUM, FH, RESIDENCES, type PlanId } from '../data/residences';
 
-export class Stage {
+export class Stage implements Show {
+  light = false; private dead = false; /** called once when even the smallest picture comes too slowly */ slow = () => {};
   gl: THREE.WebGLRenderer; scene = new THREE.Scene(); rig = new Rig(); sky = new Sky(); towers: Record<'A' | 'B', Tower>; floors: Record<PlanId, Floor>; pano: Pano; comp: EffectComposer; bloom: UnrealBloomPass;
   private cube = new THREE.WebGLCubeRenderTarget(mobile ? 128 : 256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); private cubeCam = new THREE.CubeCamera(1, 9000, this.cube); private pm: THREE.PMREMGenerator; private envRT: THREE.WebGLRenderTarget; private envV = -1; private frame = 0;
   private lifts: any = { A: { want: -1 }, B: { want: -1 } }; private outside = new THREE.Group(); private exp = 1.6; private walkT = 1; private walkFrom = new THREE.Vector3(); private hFrom = 0; private hTo = 0; private roomTok = 0; private leaving = 0; inRoom = false; private melt = 0; private shadowKey = ''; private px = new THREE.Vector2(); private shade!: Shade; private shadeK = { value: 0 }; q: Quality; complete = false; private drawn = 0; private calm = 0; private rested = false; private dirty = false; private shadowWait = 0; private asked: Partial<Record<PlanId, Promise<void>>> = {}; tick: ((dt: number) => void)[] = []; private last = 0; paused = false;
@@ -24,8 +25,8 @@ export class Stage {
     const [ground, trees] = await Promise.all([t(makeGround()), t(makeTrees())]); const arr = makeArrival();
     const city = makeCity(); O.add(ground, city, trees.group, arr); S.add(this.sky.mesh, this.sky.light, this.sky.light.target, this.towers.A.group, this.towers.B.group, fl.residence.group, fl.penthouse.group, this.pano.mesh, this.pano.wall);
     const disc = new THREE.Mesh(new THREE.CircleGeometry(5000, 48).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: { uAmb: U.uAmb, uSunCol: U.uSunCol, uSunDir: U.uSunDir }, vertexShader: 'void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform vec3 uAmb, uSunCol, uSunDir; void main(){ gl_FragColor = vec4(vec3(.105, .115, .075) * (uAmb + uSunCol * max(uSunDir.y, 0.)), 1.); }' })); disc.layers.set(1); S.add(disc); [this.sky.mesh, city.children[0]].forEach(o => o.layers.enable(1)); this.cubeCam.layers.set(1); this.cubeCam.children.forEach(c => c.layers.set(1)); this.cubeCam.position.set(0, 34, 0);
-    this.sky.light.shadow.mapSize.setScalar(this.q.shadow); this.compose(); this.resize(); addEventListener('resize', () => this.resize()); on((s, p) => this.change(s, p)); this.env(true); this.rig.update(.016);
-    await this.warm(S); this.step(.001); step(1);
+    this.sky.light.shadow.mapSize.setScalar(this.q.shadow); this.compose(); this.resize(); addEventListener('resize', () => this.resize()); on((s, p) => this.change(s, p)); this.env(true); this.rig.update(.016); if (this.dead) return;
+    await this.warm(S); if (this.dead) return; this.step(.001); step(1);
   }
   private compose() {
     const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: this.q.samples, depthTexture: new THREE.DepthTexture(4, 4) }); this.comp = new EffectComposer(this.gl, rt); this.comp.addPass(new RenderPass(this.scene, this.rig.cam)); this.shade = new Shade(this.rig.cam); this.comp.addPass(this.shade); this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .17, .75, 1.0); const hp = (this.bloom as any).materialHighPassFilter as THREE.ShaderMaterial; hp.fragmentShader = hp.fragmentShader.replace('65504.0', '2.6'); this.comp.addPass(this.bloom); /* one glinting pixel must not become a lamp */ const o = new OutputPass(); this.comp.addPass(o);
@@ -43,7 +44,7 @@ export class Stage {
   /** everything the first picture can do without */
   async rest() {
     const add = async (g: Promise<THREE.Object3D>) => { const o = await g; await this.warm(o); this.outside.add(o); this.shadowKey = ''; this.calm = 0; };
-    for (const f of [() => add(nearTrees()), () => add(makeCars()), () => this.sky.rest().then(() => upload(this.gl)), () => this.floorPlan('residence'), () => this.floorPlan('penthouse')]) { try { await f(); } catch (e) { console.warn('left out:', e); } await nextFrame(); }
+    for (const f of [() => add(nearTrees()), () => add(makeCars()), () => this.sky.rest().then(() => upload(this.gl)), () => this.floorPlan('residence'), () => this.floorPlan('penthouse')]) { if (this.dead) return; try { await f(); } catch (e) { console.warn('left out:', e); } await nextFrame(); }
     this.complete = true;
   }
   private env(force = false) {
@@ -51,7 +52,7 @@ export class Stage {
   }
   // ---- what the store asks for ----
   private change(s: ReturnType<typeof get>, p: any) {
-    this.calm = 0;    if (s.time !== p.time) this.sky.target = s.time; const moved = s.view !== p.view || s.residence !== p.residence || s.room !== p.room || s.spot !== p.spot; if (!moved) return; const wasRoom = p.view === 'room', tok = ++this.roomTok; const r = current();
+    if (this.dead) return; this.calm = 0; if (s.time !== p.time) this.sky.target = s.time; const moved = s.view !== p.view || s.residence !== p.residence || s.room !== p.room || s.spot !== p.spot; if (!moved) return; const wasRoom = p.view === 'room', tok = ++this.roomTok; const r = current();
     this.lifts.A.want = this.lifts.B.want = -1; if (s.view === 'floor' || s.view === 'room') this.lifts[r.tower].want = r.index;
     if (s.view === 'floor' || s.view === 'room') this.floorPlan(r.plan).catch(() => {}); if (s.view === 'floor') r.rooms.forEach(q => this.pano.load(r.plan, q.id, '_s').catch(() => {}));
     if (s.view === 'room' && wasRoom && this.inRoom && s.residence === p.residence) return void this.walk(tok);
@@ -89,10 +90,10 @@ export class Stage {
     u.uSunIn.value = clamp(1 - Math.abs(this.sky.time - 17.4) / 1.9 ); return moving;
   }
   loop = (now: number) => {
-    requestAnimationFrame(this.loop); const raw = now - this.last; this.last = now; if (this.paused || document.hidden) { this.rested = true; return; }
+    if (this.dead) return; requestAnimationFrame(this.loop); const raw = now - this.last; this.last = now; if (this.paused || document.hidden) { this.rested = true; return; }
     // nothing moves but water and fire: a few pictures a second will do, and the fan stays quiet
     const quiet = this.calm > .9 && !this.rig.moving; if (quiet && now - this.drawn < this.q.rest(get().view === 'room' || get().booking) - 4) { this.rested = true; return; }
-    const dt = (now - this.drawn) / 1000; this.drawn = now; if (!quiet && !this.rested && this.q.frame(raw)) this.dirty = true; this.rested = quiet; if (this.dirty) { this.manners(); const c = this.calm; this.resize(); this.calm = c; }
+    const dt = (now - this.drawn) / 1000; this.drawn = now; if (!quiet && !this.rested && this.q.frame(raw)) this.dirty = true; if (this.q.stuck) { this.q.stuck = false; this.slow(); if (this.dead) return; } this.rested = quiet; if (this.dirty) { this.manners(); const c = this.calm; this.resize(); this.calm = c; }
     this.step(Math.min(dt, quiet ? 1 : this.q.tier ? .05 : .2)); 
   };
   private twigs?: THREE.Object3D;
@@ -110,6 +111,13 @@ export class Stage {
   hover(id: string | null) { const r = id ? RESIDENCES.find(q => q.id === id) : null; this.towers.A.hover = r?.tower === 'A' ? r.index : -1; this.towers.B.hover = r?.tower === 'B' ? r.index : -1; }
   private v = new THREE.Vector3();
   project(p: THREE.Vector3) { this.v.copy(p).project(this.rig.cam); return { x: (this.v.x * .5 + .5) * innerWidth, y: (.5 - this.v.y * .5) * innerHeight, ok: this.v.z < 1 && this.v.z > -1 }; }
+  get still() { return this.rig.k >= 1; } get compass() { return this.rig.compass; }
+  /** give the graphics card its memory back */
+  stop() { if (this.dead) return; this.dead = true; this.envRT?.dispose(); this.gl.dispose(); this.gl.forceContextLoss(); this.el.remove(); }
+  private w = new THREE.Vector3();
+  tipAt(id: string) { const r = RESIDENCES.find(q => q.id === id)!, e = this.rig.cam.matrixWorld.elements, side = r.tower === 'B' ? 1 : -1, right = this.w.set(e[0], 0, e[2]).normalize(); return { ...this.project(right.set(TOWERS[r.tower].x + right.x * 14.5 * side, PODIUM + r.index * FH + 1.6, right.z * 14.5 * side)), side }; }
+  dotAt(i: number) { const r = current(), q = r.rooms[i], p = this.project(Pano.eye(r, { ...q, eye: [(q.area[0] + q.area[1]) / 2, (q.area[2] + q.area[3]) / 2, 1.2] })); p.ok &&= this.rig.k > .92 && this.towers[r.tower].open === r.index; return p; }
+  markAt(i: number) { const r = current(), e = Pano.eye(r, r.rooms[i]); e.y -= .15; const p = this.project(e); p.ok &&= this.inRoom; return p; }
+  spotAt(i: number) { return this.project(SPOTS[i].at); }
   busy() { return this.rig.k < 1 || this.lifts.A.r > 0 && this.lifts.A.r < 1; }
 }
-export { SPOTS, go, set };
