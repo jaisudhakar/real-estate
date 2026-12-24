@@ -9,7 +9,7 @@ export async function surfaces() {
   const t = async (n: string, r = 1) => { const x = await tex(`tex/${n}.webp`, { srgb: true, repeat: true, aniso: 8 }); x.repeat.set(r, r); return x; };
   const [trav, pave, deck, asph] = await Promise.all([t('travertine'), t('paving'), t('deck'), t('asphalt')]);
   std('stone', '#ffffff', .62, 0, { map: trav }); std('paving', '#d4dcdc', .85, 0, { map: pave }); std('deck', '#a9b3ad', .6, 0, { map: deck }); std('asphalt', '#ffffff', .92, 0, { map: asph });
-  std('bronze', '#9b8568', .38, 1); std('darkbronze', '#33291f', .42, .7); std('render', '#cfc5b8', .7); std('plaster', '#d8cfc2', .8); std('black', '#0d0c0b', .3); std('hedge', '#26401a', .95); std('soil', '#2a2018', 1); std('white', '#efeae1', .7);
+  std('bronze', '#9b8568', .38, 1); std('darkbronze', '#33291f', .42, .7); std('render', '#cfc5b8', .7); std('plaster', '#d8cfc2', .8); std('black', '#0d0c0b', .3); std('soil', '#4d3a28', 1, 0, { envMapIntensity: .55 }); std('white', '#efeae1', .7);
   std('glow', '#000000', 1, 0, { emissive: '#ffb469', emissiveIntensity: 1 }); std('soffit', '#5a3a26', .55, 0, { map: deck });
   MAT.glow.onBeforeCompile = s => { s.uniforms.uLamp = U.uLamp; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLamp;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= uLamp * 6.;'); };
 }

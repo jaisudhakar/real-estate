@@ -95,8 +95,9 @@ export class Stage {
     const dt = (now - this.drawn) / 1000; this.drawn = now; if (!quiet && !this.rested && this.q.frame(raw)) this.dirty = true; this.rested = quiet; if (this.dirty) { this.manners(); const c = this.calm; this.resize(); this.calm = c; }
     this.step(Math.min(dt, quiet ? 1 : this.q.tier ? .05 : .2)); 
   };
+  private twigs?: THREE.Object3D;
   step(dt: number) {
-    this.frame++; U.uTime.value += dt; const glide = this.sky.update(dt), mv = this.motion(dt); this.rig.update(dt); this.env(); const s = get(), room = this.pano.fade;
+    this.frame++; U.uTime.value += dt; const glide = this.sky.update(dt), mv = this.motion(dt); this.rig.update(dt); const tw = (this.twigs ??= this.outside.getObjectByName('twigs')); if (tw) tw.visible = this.rig.cam.position.y < 14; /* from the air a twig is smaller than a pixel */ this.env(); const s = get(), room = this.pano.fade;
     // exposure: rooms are lit for the eye that stands in them
     const t = this.sky.time, ix = t < 19.75 ? lerp(1.25, 1.42, clamp((t - 15.5) / 4.25)) : lerp(1.42, 1.7, clamp((t - 19.75) / 2)); const want = lerp(this.sky.exposure * (s.view === 'floor' ? 1.12 : 1), ix, room); this.exp += (want - this.exp) * (1 - Math.exp(-dt * 5)); this.gl.toneMappingExposure = this.exp; this.bloom.strength = lerp(.17, .045, room);
     const sk = `${this.sky.version}|${s.view === 'arrival'}`; if (mv || glide || sk !== this.shadowKey) { this.shadowKey = sk; s.view === 'arrival' ? this.sky.aim(0, 12, 34, 62) : this.sky.aim(0, 34, 6, 92); this.shadowWait ||= 1; } if (this.shadowWait && room < 1 && (this.q.tier === 2 || this.shadowWait++ > 3 || !(mv || glide))) { this.shadowWait = 0; this.gl.shadowMap.needsUpdate = true; }

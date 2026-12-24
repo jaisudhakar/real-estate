@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { MAT, railGlass, bushGeo } from './tower';
+import { MAT, railGlass } from './tower';
+import { leafMat, makeHedges, palmTrunk, shrub, stemsOnly, trunkMat } from './plants';
 import { U, SKY, GLSL, pick, sweep, plate, box, tbox, A, mobile, tex } from './shared';
 import { PODIUM } from '../data/residences';
 
@@ -85,6 +86,7 @@ function indoors(m: THREE.MeshStandardMaterial) {
   }; return o;
 }
 
+const H: number[][] = [];      // hedges: placed with the kerbs, grown later
 export function makeArrival() {
   const g = new THREE.Group(), geo: Record<string, THREE.BufferGeometry[]> = {}; const put = (m: string, b: THREE.BufferGeometry) => { const n = b.index ? b.toNonIndexed() : b; for (const k of Object.keys(n.attributes)) if (!['position', 'normal', 'uv'].includes(k)) n.deleteAttribute(k); (geo[m] ??= []).push(n); };
   g.add(court()); const F = new Fountain(); g.add(F.group);
@@ -110,10 +112,12 @@ export function makeArrival() {
   // porte-cochere to the east
   put('bronze', tbox(33, 4.55, 27, 15, .5, 11)); put('Lsoffit', tbox(33, 4.52, 27, 14.6, .03, 10.6, 1.8)); for (const x of [27, 39]) for (const z of [22.6, 31.4]) put('stone', tbox(x, 0, z, .7, 4.55, .7)); for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) put('glow', new THREE.CylinderGeometry(.075, .075, .02, 16).translate(28 + i * 2.5, 4.505, 24 + j * 3)); for (let i = 0; i < 30; i++) put('soffit', box(40.3, 0, 22 + i * .34, .1, 4.5, .12));
   // terrace with pool, cabanas and loungers
-  put('render', box(-27, 9.03, 2.5, 8.6, .16, 16)); for (const x of [-34, -20.6]) for (const z of [-7, -2, 3, 8]) { put('white', tbox(x, 9.03, z, 1.9, .34, .7)); put('white', box(x - .8, 9.3, z, .5, .3, .7)); } for (const z of [-6, -1, 4]) { for (const a of [-1.5, 1.5]) for (const b of [-1.3, 1.3]) put('bronze', box(31 + a, 9.03, z + b, .09, 2.5, .09)); put('white', box(31, 11.5, z, 3.2, .1, 2.8)); put('white', box(31, 9.03, z, 2.3, .5, 1.9)); } put('hedge', box(24, 9.03, 10.6, 9, .7, .9)); put('hedge', box(-27, 9.03, 11.8, 9, .7, .8));
+  put('render', box(-27, 9.03, 2.5, 8.6, .16, 16)); for (const x of [-34, -20.6]) for (const z of [-7, -2, 3, 8]) { put('white', tbox(x, 9.03, z, 1.9, .34, .7)); put('white', box(x - .8, 9.3, z, .5, .3, .7)); } for (const z of [-6, -1, 4]) { for (const a of [-1.5, 1.5]) for (const b of [-1.3, 1.3]) put('bronze', box(31 + a, 9.03, z + b, .09, 2.5, .09)); put('white', box(31, 11.5, z, 3.2, .1, 2.8)); put('white', box(31, 9.03, z, 2.3, .5, 1.9)); } H.push([24, 9.03, 10.6, 9, .7, .9], [-27, 9.03, 11.8, 9, .7, .8]);
   // hedges, bollards, islands
-  const hed = (x: number, z: number, w: number, d: number, h = .85) => { put('hedge', box(x, .03, z, w, h, d)); put('render', box(x, .03, z, w + .3, .14, d + .3)); }; for (const s of [-1, 1]) { hed(s * 25, 20.5, 14, 1.4); hed(s * 28.5, 42, 1.4, 16); hed(s * 28.5, 58, 1.4, 9); hed(s * 9.5, 70.5, 8, 1.4); hed(s * 9.5, 78, 8, 1.4); }
+  const hed = (x: number, z: number, w: number, d: number, h = .85) => { H.push([x, .1, z, w, h, d]); put('render', box(x, .03, z, w + .3, .14, d + .3)); }; for (const s of [-1, 1]) { hed(s * 25, 20.5, 14, 1.4); hed(s * 28.5, 42, 1.4, 16); hed(s * 28.5, 58, 1.4, 9); hed(s * 9.5, 70.5, 8, 1.4); hed(s * 9.5, 78, 8, 1.4); }
   for (let i = 0; i < 12; i++) { const a = (i + .5) * Math.PI / 6, x = Math.sin(a) * 22.6, z = COURT.z + Math.cos(a) * 22.6; put('darkbronze', new THREE.CylinderGeometry(.11, .11, .85, 20).translate(x, .45, z)); put('glow', new THREE.CylinderGeometry(.085, .085, .13, 20).translate(x, .80, z)); }
+  // each palm stands in a stone ring filled with soil
+  for (const [x, z] of PALMS) { const r = z < 23 ? .70 : .98; put('render', lathe([[r, 0], [r, .13], [r - .16, .13], [r - .16, 0]], 48).translate(x, 0, z)); put('soil', new THREE.CircleGeometry(r - .14, 32).rotateX(-Math.PI / 2).translate(x, .085, z)); }
   // spine between the towers
   put('darkbronze', box(0, 9, 0, 2.6, 56.6, 13)); for (let i = 0; i < 9; i++) { put('bronze', box(-1.3 + i * .325, 9, 6.6, .07, 57.4, .5)); put('bronze', box(-1.3 + i * .325, 9, -6.6, .07, 57.4, .5)); }
   /* the flat bedrooms look at these two sides: timber-toned battens with a soft light between them */
@@ -123,18 +127,18 @@ export function makeArrival() {
   const gg = [new THREE.PlaneGeometry(33.6, 8).translate(0, 4, 14.02)]; const pg = plate(-.3, 0, true, D); pg.dispose(); const gm = new THREE.Mesh(gg[0], railGlass()); gm.renderOrder = 3; g.add(gm); const dr = new THREE.Mesh(new THREE.CylinderGeometry(1.68, 1.68, 2.9, 40, 1, true).translate(0, 1.45, 14.5), railGlass()); dr.renderOrder = 3; g.add(dr); const rl = new THREE.Mesh(sweep([[.02, 9.1], [.02, 10.1]], 0, 9, D), railGlass()); rl.renderOrder = 3; g.add(rl);
   // terrace pool
   const pool = new THREE.Mesh(new THREE.PlaneGeometry(7.4, 14.8).rotateX(-Math.PI / 2).translate(-27, 9.2, 2.5), new THREE.ShaderMaterial({ uniforms: { ...SKY, ...pick('uTime', 'uAmb', 'uSunCol', 'uLamp', 'uEnv') }, vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`, fragmentShader: GLSL + `varying vec3 vW; uniform float uTime, uLamp; uniform vec3 uAmb, uSunCol; uniform samplerCube uEnv; void main(){ vec2 p = vW.xz; float a = vnoise(p * 1.3 + uTime * .4), b = vnoise(p * 1.3 + vec2(.2, 0.) + uTime * .4), c2 = vnoise(p * 1.3 + vec2(0., .2) + uTime * .4); vec3 N = normalize(vec3((a - b) * .22, 1., (a - c2) * .22)), V = normalize(cameraPosition - vW); float F = .02 + .98 * pow(1. - max(dot(N, V), 0.), 5.); vec3 R = reflect(-V, N); float ca = pow(1. - abs(vnoise(p * 2.2 + uTime * .5) - .5) * 2., 5.); vec3 c = vec3(.06, .42, .46) * (uAmb * 1.3 + uSunCol * max(uSunDir.y, 0.) * (.35 + .5 * ca)) + vec3(.10, .62, .62) * uLamp * (.55 + .6 * ca); gl_FragColor = vec4(mix(c, textureLod(uEnv, vec3(R.x, abs(R.y), R.z), 0.).rgb, F), 1.); }` })); g.add(pool);
-  // shrubs along the hedges
-  const bs: THREE.BufferGeometry[] = []; let sd = 3; for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { const b = bushGeo(90, .62, sd += 11); b.translate(s * (19.5 + i * 1.4), .5, 18.4 + (i % 2) * .5); bs.push(b); } const bm = new THREE.Mesh(mergeGeometries(bs)!, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, side: THREE.DoubleSide })); bm.castShadow = true; g.add(bm);
-  MAT.hedge.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = position;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; float h3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }').replace('#include <color_fragment>', 'float q = h3(floor(vW * 22.)) * .6 + h3(floor(vW * 41.) + 3.) * .6; diffuseColor.rgb *= .35 + 1.1 * q;').replace('#include <normal_fragment_maps>', 'normal = normalize(normal + (vec3(h3(floor(vW * 22.) + 1.), h3(floor(vW * 22.) + 2.), h3(floor(vW * 22.) + 4.)) - .5) * .9);'); };
   return g;
 }
+/** packed coordinates cannot leave -1..1: unpack them before moving anything */
+function loose(g: THREE.BufferGeometry) { for (const k of ['position', 'normal']) { const a = g.attributes[k], f = new Float32Array(a.count * 3); for (let i = 0; i < a.count; i++) f.set([a.getX(i), a.getY(i), a.getZ(i)], i * 3); g.setAttribute(k, new THREE.BufferAttribute(f, 3)); } return g; }
+const PALMS = [[-19, 22.1, 1], [19, 22.1, 1.06], [-23.5, 34, .95], [23.5, 36, 1.02], [-9, 74, 1.1], [9, 74, 1.02], [-24.5, 58, 1], [24.5, 57, .93], [-9, 82, .95], [9, 82, 1]];
 /* real 3D trees near the entrance: they follow once the page is up */
 export async function nearTrees() {
-  const g = new THREE.Group();
-  const near: Record<string, number[][]> = { palm: [[-19, 24.5, 1], [19, 24.5, 1.06], [-23.5, 34, .95], [23.5, 36, 1.02], [-9, 74, 1.1], [9, 74, 1.02], [-24.5, 58, 1], [24.5, 57, .93], [-9, 82, .95], [9, 82, 1]], ficus: [[-36, 34, 1.0], [36, 42, 1.05], [-37, 50, 1.15], [37.5, 56, .95], [-33, 66, 1.0], [30, 70, 1.1], [-46, 22, 1.1], [48, 12, 1.1], [47, 34, 1.2]], oak: [[-48, 60, .9], [46, 68, .95], [-50, -6, .9], [50, -10, .85]] };
-  const lm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7, side: THREE.DoubleSide, envMapIntensity: .9 }); lm.onBeforeCompile = s => { Object.assign(s.uniforms, pick('uSunDir', 'uSunCol')); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWn = mat3(modelMatrix) * normal;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWn; uniform vec3 uSunDir, uSunCol;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * uSunCol * max(-dot(normalize(vWn) * (gl_FrontFacing ? 1. : -1.), uSunDir), 0.) * .22;'); };
-  const bk = new THREE.MeshStandardMaterial({ color: '#5a4938', roughness: 1 });
-  await Promise.all(Object.entries(near).map(async ([k, at]) => { const { scene } = await gltf.loadAsync(A + `trees/${k}.glb`); scene.updateMatrixWorld(true); scene.traverse((o: any) => { if (!o.isMesh) return; const leaf = !!o.geometry.attributes.color; o.geometry.applyMatrix4(o.matrixWorld); const I = new THREE.InstancedMesh(o.geometry, leaf ? lm : bk, at.length); at.forEach((p, i) => I.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(p[0], 0, p[1]), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), i * 2.1), new THREE.Vector3().setScalar(p[2])))); I.castShadow = I.receiveShadow = true; I.frustumCulled = false; g.add(I); }); }));
+  const g = new THREE.Group(); g.add(makeHedges(H), shrub([-1, 1].flatMap(s => Array.from({ length: 11 }, (_, i) => [s * (19 + i * 1.24), .42, 18.3 + (i % 2) * .45]))));
+  const near: Record<string, number[][]> = { palm: PALMS, ficus: [[-36, 34, 1.0], [36, 42, 1.05], [-37, 50, 1.15], [37.5, 56, .95], [-33, 66, 1.0], [30, 70, 1.1], [-46, 22, 1.1], [48, 12, 1.1], [47, 34, 1.2]], oak: [[-48, 60, .9], [46, 68, .95], [-50, -6, .9], [50, -10, .85]] };
+  const lm = leafMat(), pm = leafMat(.5);
+  const bk = new THREE.MeshStandardMaterial({ color: '#5a4938', roughness: 1 }), st = new THREE.MeshStandardMaterial({ color: '#77753f', roughness: .8 });
+  await Promise.all(Object.entries(near).map(async ([k, at]) => { const { scene } = await gltf.loadAsync(A + `trees/${k}.glb`); scene.updateMatrixWorld(true); scene.traverse((o: any) => { if (!o.isMesh) return; const leaf = !!o.geometry.attributes.color; loose(o.geometry).applyMatrix4(o.matrixWorld); const pole = k === 'palm' && !leaf; for (const [geo, mat] of pole ? [[stemsOnly(o.geometry), st], [palmTrunk(), trunkMat()]] as const : [[o.geometry, leaf ? (k === 'palm' ? pm : lm) : bk]] as const) { const I = new THREE.InstancedMesh(geo, mat, at.length); at.forEach((p, i) => I.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(p[0], 0, p[1]), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), i * 2.1), new THREE.Vector3().setScalar(p[2])))); I.castShadow = I.receiveShadow = true; I.frustumCulled = false; g.add(I); } }); }));
   return g;
 }
 export async function makeCars() {
